@@ -56,12 +56,12 @@ module.exports = {
       googleServicesFile: './google-services.json',
       package: 'com.ebee.driver',
       adaptiveIcon: {
-        foregroundImage: './assets/ebeeGO.png',
-        backgroundImage: './assets/android-icon-background.png',
+        foregroundImage: './assets/android-icon-foreground.png',
+        backgroundColor: '#FFFFFF',
         monochromeImage: './assets/android-icon-monochrome.png',
       },
       notification: {
-        icon: './assets/android-icon-monochrome.png',
+        icon: './assets/notification-icon.png',
         color: '#FFC107',
       },
       permissions: [
