@@ -1,14 +1,16 @@
 import React from 'react';
-import { View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
-import { colors } from '../shared/theme';
 
 import DashboardScreen from '../features/dashboard/screens/DashboardScreen';
-import DeliveriesListScreen from '../features/deliveries/screens/DeliveriesListScreen';
+import FloatingTabBar from './FloatingTabBar';
+import { TripProvider } from '../features/trips/TripContext';
+import TripScreen from '../features/trips/screens/TripScreen';
+import LoadUpScreen from '../features/trips/screens/LoadUpScreen';
+import OrderListScreen from '../features/trips/screens/OrderListScreen';
+import FinishTripScreen from '../features/trips/screens/FinishTripScreen';
+import TripFinishedScreen from '../features/trips/screens/TripFinishedScreen';
 import DeliveryDetailScreen from '../features/deliveries/screens/DeliveryDetailScreen';
 import DeliveryCompleteScreen from '../features/deliveries/screens/DeliveryCompleteScreen';
 import ProfileScreen from '../features/profile/screens/ProfileScreen';
@@ -25,46 +27,11 @@ import type { RootStackParamList, TabParamList } from './types';
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-type IoniconsName = keyof typeof Ionicons.glyphMap;
-
-const tabIcons: Record<string, { active: IoniconsName; inactive: IoniconsName }> = {
-  Home: { active: 'home', inactive: 'home-outline' },
-  Deliveries: { active: 'cube', inactive: 'cube-outline' },
-  Alerts: { active: 'notifications', inactive: 'notifications-outline' },
-  Profile: { active: 'person-circle', inactive: 'person-circle-outline' },
-};
-
 function MainTabs() {
-  const insets = useSafeAreaInsets();
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        animation: 'fade',
-        tabBarIcon: ({ focused }) => {
-          const icons = tabIcons[route.name];
-          return (
-            <Ionicons
-              name={focused ? icons.active : icons.inactive}
-              size={22}
-              color={focused ? colors.tabActive : colors.tabInactive}
-            />
-          );
-        },
-        tabBarActiveTintColor: colors.textPrimary,
-        tabBarInactiveTintColor: colors.tabInactive,
-        tabBarStyle: {
-          backgroundColor: colors.tabBarBg,
-          borderTopWidth: 0,
-          paddingBottom: insets.bottom > 0 ? insets.bottom : 6,
-          paddingTop: 8,
-          height: insets.bottom > 0 ? 56 + insets.bottom : 64,
-        },
-        tabBarLabelStyle: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 10, textTransform: 'uppercase' },
-      })}
-    >
+    <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tab.Screen name="Home" component={DashboardScreen} />
-      <Tab.Screen name="Deliveries" component={DeliveriesListScreen} />
+      <Tab.Screen name="Trip" component={TripScreen} />
       <Tab.Screen name="Alerts" component={AlertsScreen} />
       <Tab.Screen name="Profile" component={MoreScreen} />
     </Tab.Navigator>
@@ -78,64 +45,23 @@ export default function AppNavigator() {
   const task = reduceMotion ? 'fade' as const : 'slide_from_bottom' as const;
 
   return (
-    <View style={{ flex: 1 }}>
-      <Stack.Navigator screenOptions={{
-        headerShown: false, animation: push, headerShadowVisible: false, headerTintColor: colors.textPrimary,
-        headerStyle: { backgroundColor: colors.background },
-        headerTitleStyle: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 17 },
-      }}>
-      <Stack.Screen name="MainTabs" component={MainTabs} />
-      <Stack.Screen
-        name="DeliveryDetail"
-        component={DeliveryDetailScreen}
-        options={{ headerShown: true, headerTitle: 'Delivery Detail', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="DeliveryComplete"
-        component={DeliveryCompleteScreen}
-        options={{ headerShown: true, headerTitle: 'Complete Delivery', headerBackTitle: 'Back', animation: task }}
-      />
-      <Stack.Screen
-        name="EditProfile"
-        component={ProfileScreen}
-        options={{ headerShown: true, headerTitle: 'Profile', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="ChangePassword"
-        component={ChangePasswordScreen}
-        options={{ headerShown: true, headerTitle: 'Change Password', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="Expenses"
-        component={ExpensesScreen}
-        options={{ headerShown: true, headerTitle: 'Expenses', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="CreateExpense"
-        component={CreateExpenseScreen}
-        options={{ headerShown: true, headerTitle: 'New Expense', headerBackTitle: 'Back', animation: task }}
-      />
-      <Stack.Screen
-        name="Stats"
-        component={StatsScreen}
-        options={{ headerShown: true, headerTitle: 'My Stats', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="Alerts"
-        component={AlertsScreen}
-        options={{ headerShown: true, headerTitle: 'Alerts', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="AlertDetail"
-        component={AlertDetailScreen}
-        options={{ headerShown: true, headerTitle: 'Alert Detail', headerBackTitle: 'Back' }}
-      />
-      <Stack.Screen
-        name="LiveLocation"
-        component={LiveLocationScreen}
-        options={{ headerShown: true, headerTitle: 'Live Location', headerBackTitle: 'Back' }}
-      />
-    </Stack.Navigator>
-    </View>
+    <TripProvider>
+      <Stack.Navigator screenOptions={{ headerShown: false, animation: push }}>
+        <Stack.Screen name="MainTabs" component={MainTabs} />
+        <Stack.Screen name="DeliveryDetail" component={DeliveryDetailScreen} />
+        <Stack.Screen name="DeliveryComplete" component={DeliveryCompleteScreen} options={{ animation: task }} />
+        <Stack.Screen name="LoadUp" component={LoadUpScreen} options={{ animation: task }} />
+        <Stack.Screen name="OrderList" component={OrderListScreen} />
+        <Stack.Screen name="FinishTrip" component={FinishTripScreen} options={{ animation: task }} />
+        <Stack.Screen name="EditProfile" component={ProfileScreen} />
+        <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+        <Stack.Screen name="Expenses" component={ExpensesScreen} />
+        <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ animation: task }} />
+        <Stack.Screen name="Stats" component={StatsScreen} />
+        <Stack.Screen name="AlertDetail" component={AlertDetailScreen} />
+        <Stack.Screen name="LiveLocation" component={LiveLocationScreen} />
+        <Stack.Screen name="TripFinished" component={TripFinishedScreen} options={{ animation: 'fade', gestureEnabled: false }} />
+      </Stack.Navigator>
+    </TripProvider>
   );
 }

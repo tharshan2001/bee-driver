@@ -10,9 +10,12 @@ export type RootStackParamList = {
   EditProfile: undefined;
   ChangePassword: undefined;
   Expenses: undefined;
-  CreateExpense: undefined;
+  CreateExpense: { tripId?: string } | undefined;
   Stats: undefined;
-  Alerts: undefined;
+  LoadUp: undefined;
+  OrderList: { kind: 'delivered' | 'failed' };
+  FinishTrip: undefined;
+  TripFinished: { name: string; delivered: number; failed: number; km: number | null };
   AlertDetail: { alert: Alert };
   LiveLocation: undefined;
   ForgotPassword: undefined;
@@ -20,7 +23,7 @@ export type RootStackParamList = {
 
 export type TabParamList = {
   Home: undefined;
-  Deliveries: undefined;
+  Trip: undefined;
   Alerts: undefined;
   Profile: undefined;
 };

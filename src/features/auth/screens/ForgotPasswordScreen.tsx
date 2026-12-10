@@ -1,20 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
-import Touchable from '../../../shared/components/Touchable';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { haptics } from '../../../shared/haptics';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import api from '../../../core/api/client';
 import { useToast } from '../../../shared/context/ToastContext';
 import { colors } from '../../../shared/theme';
 import Button from '../../../shared/components/Button';
-import TextField, { fieldLabel } from '../../../shared/components/TextField';
+import TextField from '../../../shared/components/TextField';
+import Screen from '../../../shared/components/Screen';
+import Mascot from '../../../shared/components/Mascot';
+import { Link, Muted, Segments, Title } from '../../../shared/components/ui';
 
 type Step = 'email' | 'otp' | 'reset';
 
 export default function ForgotPasswordScreen() {
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const toast = useToast();
   const [step, setStep] = useState<Step>('email');
@@ -36,8 +35,8 @@ export default function ForgotPasswordScreen() {
 
   function validateOtp() {
     const errs: Record<string, string> = {};
-    if (!otp.trim()) errs.otp = 'OTP is required';
-    else if (!/^\d{6}$/.test(otp.trim())) errs.otp = 'Enter 6-digit OTP';
+    if (!otp.trim()) errs.otp = 'Enter the code';
+    else if (!/^\d{6}$/.test(otp.trim())) errs.otp = 'The code has 6 digits';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -60,10 +59,10 @@ export default function ForgotPasswordScreen() {
     try {
       await api.post('/auth/forgot-password', { email: email.trim() });
       haptics.confirm();
-      toast.show({ type: 'info', title: 'OTP sent', message: 'Check your email and phone for the OTP.' });
+      toast.show({ type: 'info', title: 'Code sent', message: 'Check your email and phone.' });
       setStep('otp');
     } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Failed to send OTP';
+      const msg = err?.response?.data?.message || 'Could not send the code';
       haptics.error();
       toast.show({ type: 'error', title: msg });
     } finally {
@@ -83,7 +82,7 @@ export default function ForgotPasswordScreen() {
       toast.show({ type: 'success', title: 'Verified', message: 'Create your new password.' });
       setStep('reset');
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Invalid OTP';
+      const msg = err?.response?.data?.message || err?.message || 'That code is not right';
       haptics.error();
       toast.show({ type: 'error', title: msg });
     } finally {
@@ -108,57 +107,43 @@ export default function ForgotPasswordScreen() {
     }
   }
 
-  function renderStep() {
-    if (step === 'email') {
-      return (
-        <View style={styles.form}>
-          <Text style={styles.description}>Enter your email and we will send a verification code.</Text>
-          <TextField label="EMAIL" value={email} onChangeText={setEmail} error={errors.email}
-            keyboardType="email-address" autoCapitalize="none" placeholder="driver@example.com" />
-          <Button title="Send OTP" onPress={handleSendOtp} loading={loading} />
-        </View>
-      );
-    }
-
-    if (step === 'otp') {
-      return (
-        <View style={styles.form}>
-          <Text style={styles.description}>Enter the 6-digit code sent to your email/phone.</Text>
-          <Text style={fieldLabel}>VERIFICATION CODE</Text>
-          <CodeInput value={otp} onChange={setOtp} error={!!errors.otp} />
-          {errors.otp && <Text style={styles.errorText}>{errors.otp}</Text>}
-          <Button title="Verify" onPress={handleVerifyOtp} loading={loading} />
-          <Touchable style={styles.linkButton} onPress={() => setStep('email')}>
-            <Text style={styles.linkText}>Back to email</Text>
-          </Touchable>
-        </View>
-      );
-    }
-
-    return (
-      <View style={styles.form}>
-        <Text style={styles.description}>Create a new password for your account.</Text>
-        <TextField label="NEW PASSWORD" password value={newPassword} onChangeText={setNewPassword} error={errors.password}
-          placeholder="Min 8 chars, upper/lower/digit/symbol" />
-        <TextField label="CONFIRM PASSWORD" password value={confirmPassword} onChangeText={setConfirmPassword}
-          error={errors.confirm} placeholder="Re-enter new password" />
-        <Button title="Reset Password" onPress={handleResetPassword} loading={loading} />
-      </View>
-    );
-  }
+  const steps = { email: 1, otp: 2, reset: 3 };
+  const action = step === 'email'
+    ? <Button title="Send code" onPress={handleSendOtp} loading={loading} />
+    : step === 'otp'
+      ? <Button title="Verify code" onPress={handleVerifyOtp} loading={loading} />
+      : <Button title="Save password" onPress={handleResetPassword} loading={loading} />;
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={[styles.bar, { marginTop: insets.top }]}>
-        <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </Touchable>
-        <Text style={styles.title}>Forgot Password</Text>
-      </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 16 }]} keyboardShouldPersistTaps="handled">
-        {renderStep()}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <Screen back="Reset password" footer={action}>
+      <View style={styles.steps}><Segments done={steps[step]} total={3} track={colors.separator} /></View>
+      {step === 'email' && (
+        <>
+          <Title>Your email</Title>
+          <Muted>We send a 6-digit code.</Muted>
+          <TextField label="Email" value={email} onChangeText={setEmail} error={errors.email}
+            keyboardType="email-address" autoCapitalize="none" placeholder="name@example.com" />
+        </>
+      )}
+      {step === 'otp' && (
+        <>
+          <Title>Enter the code</Title>
+          <Muted style={{ marginBottom: 20 }}>Sent to your email and phone.</Muted>
+          <CodeInput value={otp} onChange={setOtp} error={!!errors.otp} />
+          {errors.otp && <Text style={styles.errorText}>{errors.otp}</Text>}
+          <Link title="Use a different email" onPress={() => setStep('email')} />
+        </>
+      )}
+      {step === 'reset' && (
+        <>
+          <Title>New password</Title>
+          <Muted>8 or more, with upper, lower, number and symbol.</Muted>
+          <TextField label="New password" password value={newPassword} onChangeText={setNewPassword} error={errors.password} />
+          <TextField label="Type it again" password value={confirmPassword} onChangeText={setConfirmPassword} error={errors.confirm} />
+        </>
+      )}
+      <Mascot mood="calm" height={130} style={styles.mascot} />
+    </Screen>
   );
 }
 
@@ -189,23 +174,13 @@ function CodeInput({ value, onChange, error }: { value: string; onChange: (v: st
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8, gap: 8 },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 17, color: colors.textPrimary },
-  content: { flexGrow: 1, paddingHorizontal: 16 },
-  description: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 15, color: colors.textPrimary, marginBottom: 2 },
-  form: { width: '100%' },
+  steps: { marginTop: 6, marginBottom: 20 },
+  mascot: { alignSelf: 'center', marginTop: 'auto' },
   errorText: { fontFamily: 'IBMPlexSans_400Regular', color: colors.danger, fontSize: 12, marginTop: 4 },
   boxes: { flexDirection: 'row', gap: 8 },
-  codeBox: {
-    flex: 1, height: 52, borderRadius: 10, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  codeBox: { flex: 1, height: 56, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   codeBoxNext: { borderWidth: 1.5, borderColor: colors.primaryDeep },
   codeBoxError: { borderWidth: 1, borderColor: colors.danger },
-  codeDigit: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 20, color: colors.textPrimary },
+  codeDigit: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 22, color: colors.textPrimary },
   codeHidden: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0 },
-  linkButton: { alignItems: 'center', paddingVertical: 12 },
-  linkText: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 13, color: colors.primaryText },
 });

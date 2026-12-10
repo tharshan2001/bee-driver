@@ -1,23 +1,20 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Alert, Image } from 'react-native';
 import Touchable from '../../../shared/components/Touchable';
 import { haptics } from '../../../shared/haptics';
-import { useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../../../core/api/client';
 import type { DriverProfile } from '../../../core/api/types';
-import type { RootStackNav } from '../../../navigation/types';
 import { formatDate } from '../../../core/utils/helpers';
 import { useToast } from '../../../shared/context/ToastContext';
 import { colors } from '../../../shared/theme';
 import TextField from '../../../shared/components/TextField';
-
-type Nav = RootStackNav;
+import Screen from '../../../shared/components/Screen';
+import Button from '../../../shared/components/Button';
+import LoadingScreen from '../../../shared/components/LoadingScreen';
+import { Avatar, Row } from '../../../shared/components/ui';
 
 export default function ProfileScreen() {
-  const insets = useSafeAreaInsets();
-  const navigation = useNavigation<Nav>();
   const toast = useToast();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [saving, setSaving] = useState(false);
@@ -90,71 +87,35 @@ export default function ProfileScreen() {
     }
   }
 
-  // Save sits in the header, always within reach.
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Touchable onPress={saveProfile} disabled={saving || !profile} accessibilityRole="button">
-          <Text style={styles.save}>{saving ? 'Saving…' : 'Save'}</Text>
-        </Touchable>
-      ),
-    });
-  });
-
-  if (!profile) return <View style={styles.center}><Text style={{ fontFamily: 'IBMPlexSans_400Regular' }}>Loading...</Text></View>;
+  if (!profile) return <LoadingScreen />;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}
-      keyboardShouldPersistTaps="handled">
+    <Screen back="Edit profile" footer={<Button title="Save profile" onPress={saveProfile} loading={saving} />}>
       <Touchable style={styles.headerSection} onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="Change photo">
-        <View style={styles.avatar}>
-          {profile.photoUrl ? (
-            <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
-          ) : (
-            <Text style={styles.avatarText}>{profile.firstName[0]}{profile.lastName[0]}</Text>
-          )}
-        </View>
+        {profile.photoUrl
+          ? <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
+          : <Avatar initials={`${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`} />}
         <Text style={styles.link}>Change photo</Text>
       </Touchable>
 
-      <TextField label="FIRST NAME" value={firstName} onChangeText={setFirstName} />
-      <TextField label="LAST NAME" value={lastName} onChangeText={setLastName} />
-      <TextField label="PHONE NUMBER" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-      <TextField label="LICENSE NUMBER" value={license} onChangeText={setLicense} />
+      <TextField label="First name" value={firstName} onChangeText={setFirstName} />
+      <TextField label="Last name" value={lastName} onChangeText={setLastName} />
+      <TextField label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+      <TextField label="Licence number" value={license} onChangeText={setLicense} />
 
       <View style={{ marginTop: 16 }}>
-        <InfoRow label="EMAIL" value={profile.email} />
+        <Row title="Email" sub={profile.email} last={!(profile.createdAt ?? profile.memberSince)} />
         {/* The server sends createdAt. */}
         {!!(profile.createdAt ?? profile.memberSince) && (
-          <InfoRow label="MEMBER SINCE" value={formatDate((profile.createdAt ?? profile.memberSince)!)} />
+          <Row title="Member since" sub={formatDate((profile.createdAt ?? profile.memberSince)!)} last />
         )}
       </View>
-    </ScrollView>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
-  headerSection: { alignItems: 'center', paddingVertical: 8, gap: 8 },
-  avatar: {
-    width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primaryTint,
-    justifyContent: 'center', alignItems: 'center', overflow: 'hidden',
-  },
+  headerSection: { alignItems: 'center', gap: 8, paddingVertical: 4 },
   avatarImage: { width: 72, height: 72, borderRadius: 36 },
-  avatarText: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 22, color: colors.primaryText },
-  link: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 13, color: colors.primaryText },
-  save: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.primaryText, paddingVertical: 8 },
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
-  infoLabel: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 11, color: colors.textTertiary, textTransform: 'uppercase' },
-  infoValue: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 14, color: colors.textPrimary },
+  link: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.primaryText },
 });

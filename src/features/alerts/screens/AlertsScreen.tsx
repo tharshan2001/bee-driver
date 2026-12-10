@@ -1,38 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, RefreshControl, StyleSheet, Alert, Platform } from 'react-native';
-import Touchable from '../../../shared/components/Touchable';
+import { View, RefreshControl, StyleSheet, Alert, Platform } from 'react-native';
 import { haptics } from '../../../shared/haptics';
-import Appear from '../../../shared/components/Appear';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import messaging from '@react-native-firebase/messaging';
 import { showLocalNotification } from '../../../core/notifications/setupNotifications';
 import api from '../../../core/api/client';
 import { cacheData, getCachedData } from '../../../core/storage/storage';
 import type { Alert as AlertType } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
-import EmptyState from '../../../shared/components/EmptyState';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import { useToast } from '../../../shared/context/ToastContext';
 import { timeAgo } from '../../../core/utils/helpers';
 import { colors } from '../../../shared/theme';
+import Screen from '../../../shared/components/Screen';
+import { Link, Notice, Row, Title } from '../../../shared/components/ui';
+import { useTrip } from '../../trips/TripContext';
 
 type Nav = RootStackNav;
-
-const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
-  WARNING: 'warning-outline',
-  DELIVERY: 'cube-outline',
-  SYSTEM: 'settings-outline',
-  INFO: 'information-circle-outline',
-};
-
-const iconColorMap: Record<string, string> = {
-  WARNING: colors.warning,
-  DELIVERY: '#1976D2',
-  SYSTEM: colors.textSecondary,
-  INFO: colors.success,
-};
 
 function remoteMessageToAlert(remoteMessage: any): AlertType | null {
   const data = remoteMessage?.data;
@@ -49,33 +33,8 @@ function remoteMessageToAlert(remoteMessage: any): AlertType | null {
   } as AlertType;
 }
 
-function NotificationCard({ item, index, onPress }: { item: AlertType; index: number; onPress: () => void }) {
-  const type = item.type?.toUpperCase() || 'INFO';
-  const icon = iconMap[type] || 'information-circle-outline';
-  const icColor = iconColorMap[type] || colors.textTertiary;
-
-  return (
-    <Appear index={index}>
-      <Touchable
-        style={[styles.card, !item.read && styles.cardUnread]}
-        onPress={onPress}
-      >
-        <View style={styles.iconCircle}>
-          <Ionicons name={icon} size={18} color={colors.textPrimary} />
-        </View>
-        <View style={styles.cardContent}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
-          <Text style={styles.cardMessage} numberOfLines={1}>{item.message}</Text>
-          <Text style={styles.cardTime}>{timeAgo(item.createdAt)}</Text>
-        </View>
-        {!item.read && <View style={styles.unreadDot} accessibilityLabel="Unread" />}
-      </Touchable>
-    </Appear>
-  );
-}
-
 export default function AlertsScreen() {
-  const insets = useSafeAreaInsets();
+  const { refresh } = useTrip();
   const navigation = useNavigation<Nav>();
   const [data, setData] = useState<AlertType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -158,7 +117,7 @@ export default function AlertsScreen() {
       await api.patch('/alerts/read-all');
       setData((prev) => prev.map((a) => ({ ...a, read: true })));
       haptics.success();
-      toast.show({ type: 'success', title: 'All alerts marked as read' });
+      refresh(); // clears the dot on the menu
     } catch (err: any) {
       haptics.error();
       toast.show({ type: 'error', title: err?.response?.data?.message || 'Failed to mark all as read' });
@@ -170,51 +129,27 @@ export default function AlertsScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
+    <Screen tab
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchAlerts(); refresh(); }} />}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Alerts</Text>
-        {unreadCount > 0 && (
-          <Touchable onPress={markAllRead} style={styles.markAllBtn} accessibilityRole="button">
-            <Text style={styles.markAllText}>Mark all read</Text>
-          </Touchable>
-        )}
+        <Title>Alerts</Title>
+        {unreadCount > 0 && <Link title="Mark all read" onPress={markAllRead} />}
       </View>
-
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item, index }) => (
-          <NotificationCard
-            item={item}
-            index={index}
-            onPress={() => navigation.navigate('AlertDetail', { alert: item })}
-          />
-        )}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchAlerts(); }} />}
-        ListEmptyComponent={<EmptyState title="No alerts" subtitle="You're all caught up!" />}
-        contentContainerStyle={data.length === 0 ? { flex: 1 } : { paddingHorizontal: 16, paddingBottom: insets.bottom + 16, paddingTop: 4 }}
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+      {data.length === 0 && !loading && <Notice mood="calm" title="No alerts" sub="You are all caught up." />}
+      {data.map((item, i) => (
+        <Row key={item.id} title={item.title} last={i === data.length - 1}
+          sub={`${item.message} · ${timeAgo(item.createdAt)}`}
+          left={<View style={[styles.dot, item.read && { backgroundColor: 'transparent' }]} accessibilityLabel={item.read ? undefined : 'Unread'} />}
+          onPress={() => {
+            setData((prev) => prev.map((a) => (a.id === item.id ? { ...a, read: true } : a)));
+            navigation.navigate('AlertDetail', { alert: item });
+          }} />
+      ))}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 },
-  headerTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: colors.textPrimary },
-  markAllBtn: { paddingVertical: 10 },
-  markAllText: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 13, color: colors.primaryText },
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: colors.elevated, borderRadius: 10, padding: 14, marginBottom: 12,
-    boxShadow: '0px 2px 12px rgba(0,0,0,0.08)',
-  },
-  cardUnread: {}, // the dot marks unread
-  iconCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  cardContent: { flex: 1 },
-  cardTitle: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 16, color: colors.textPrimary },
-  cardMessage: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  cardTime: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 11, color: colors.textTertiary, marginTop: 4 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 });
