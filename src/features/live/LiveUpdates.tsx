@@ -5,10 +5,11 @@ import messaging from '@react-native-firebase/messaging';
 import { openLiveFeed } from '../../core/api/stompClient';
 import { emitLiveChange } from '../../core/live';
 import { showLocalNotification } from '../../core/notifications/setupNotifications';
+import type { Alert } from '../../core/api/types';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmSheet from '../../shared/components/ConfirmSheet';
 import type { RootStackNav } from '../../navigation/types';
-import { aboutTab } from '../alerts/about';
+import { aboutTab, isBadNews } from '../alerts/about';
 import { useTrip } from '../trips/TripContext';
 
 interface Incoming { title: string; message: string; type: string; orderId?: string }
@@ -67,6 +68,9 @@ export default function LiveUpdates() {
     return () => { sub.remove(); close?.(); };
   }, [driverId, reload]);
 
+  // The two things alerts are sorted by.
+  const alert = { type: incoming?.type ?? '', title: incoming?.title ?? '' } as Alert;
+
   function view() {
     setPopup(false);
     if (!incoming) return;
@@ -74,12 +78,13 @@ export default function LiveUpdates() {
       navigation.navigate('DeliveryDetail', { orderId: incoming.orderId });
       return;
     }
-    const tab = aboutTab({ type: incoming.type, title: incoming.title } as Parameters<typeof aboutTab>[0]);
+    const tab = aboutTab(alert);
     navigation.navigate('MainTabs', { screen: tab ?? 'Alerts' });
   }
 
   return (
     <ConfirmSheet visible={popup} title={incoming?.title ?? ''} message={incoming?.message}
-      action="View" dismiss="Not now" onConfirm={view} onClose={() => setPopup(false)} />
+      action="View" dismiss="Not now"
+      mood={isBadNews(alert) ? 'surprised' : incoming?.type === 'trip_assigned' ? 'excited' : 'happy'} onConfirm={view} onClose={() => setPopup(false)} />
   );
 }
