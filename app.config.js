@@ -103,7 +103,7 @@ module.exports = {
       'expo-task-manager',
       'expo-font',
       'expo-video',
-      'expo-notifications',
+      ['expo-notifications', { sounds: ['./assets/sounds/ebee_hop.wav'] }],
       '@react-native-firebase/app',
       '@react-native-firebase/messaging',
     ],

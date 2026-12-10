@@ -1,7 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-const CHANNEL_ID = 'delivery-alerts';
+// Android never changes a channel's sound once it exists, so a new tone needs a new channel. The server
+// still names the old one: with that gone, Android uses the default set in firebase.json, which is this one.
+const CHANNEL_ID = 'delivery-alerts-hop';
+const OLD_CHANNEL_ID = 'delivery-alerts';
+const SOUND = 'ebee_hop.wav';
 const CHANNEL_NAME = 'Delivery Alerts';
 
 export async function setupNotificationChannel() {
@@ -11,7 +15,9 @@ export async function setupNotificationChannel() {
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 100, 50, 100],
       lightColor: '#FFC107',
+      sound: SOUND,
     });
+    await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID);
   }
 }
 
@@ -36,10 +42,9 @@ export async function showLocalNotification(remoteMessage: any) {
         title,
         body,
         data: { orderId },
-        sound: true,
-        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+        sound: SOUND,
       },
-      trigger: null,
+      trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
     });
   } catch (e) {
     if (__DEV__) console.log('[Notifications] Failed to show local notification:', e);
