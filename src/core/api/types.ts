@@ -97,6 +97,7 @@ export interface Expense {
   createdAt: string;
   tripId?: string | null;
   tripName?: string | null;
+  rejectionReason?: string | null;
 }
 
 export interface Alert {

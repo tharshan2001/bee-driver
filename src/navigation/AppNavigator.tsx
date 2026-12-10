@@ -8,7 +8,6 @@ import FloatingTabBar from './FloatingTabBar';
 import { TripProvider } from '../features/trips/TripContext';
 import TripScreen from '../features/trips/screens/TripScreen';
 import LoadUpScreen from '../features/trips/screens/LoadUpScreen';
-import OrderListScreen from '../features/trips/screens/OrderListScreen';
 import FinishTripScreen from '../features/trips/screens/FinishTripScreen';
 import TripFinishedScreen from '../features/trips/screens/TripFinishedScreen';
 import DeliveryDetailScreen from '../features/deliveries/screens/DeliveryDetailScreen';
@@ -52,7 +51,6 @@ export default function AppNavigator() {
         <Stack.Screen name="DeliveryDetail" component={DeliveryDetailScreen} />
         <Stack.Screen name="DeliveryComplete" component={DeliveryCompleteScreen} options={{ animation: task }} />
         <Stack.Screen name="LoadUp" component={LoadUpScreen} options={{ animation: task }} />
-        <Stack.Screen name="OrderList" component={OrderListScreen} />
         <Stack.Screen name="FinishTrip" component={FinishTripScreen} options={{ animation: task }} />
         <Stack.Screen name="EditProfile" component={ProfileScreen} />
         <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />

@@ -7,6 +7,7 @@ import Button from '../../../shared/components/Button';
 import { Muted, Title } from '../../../shared/components/ui';
 import { timeAgo } from '../../../core/utils/helpers';
 import { colors, fonts } from '../../../shared/theme';
+import { aboutTab } from '../about';
 import type { RootStackNav, RootStackParamList } from '../../../navigation/types';
 import { useTrip } from '../../trips/TripContext';
 
@@ -14,6 +15,7 @@ export default function AlertDetailScreen() {
   const { alert } = useRoute<RouteProp<RootStackParamList, 'AlertDetail'>>().params;
   const navigation = useNavigation<RootStackNav>();
   const { refresh } = useTrip();
+  const tab = aboutTab(alert);
 
   // Opening it is reading it.
   useEffect(() => {
@@ -22,7 +24,8 @@ export default function AlertDetailScreen() {
 
   return (
     <Screen back="Alert"
-      footer={<Button title="View trip" onPress={() => navigation.popTo('MainTabs', { screen: 'Trip' } as never)} />}>
+      footer={tab ? <Button title={tab === 'Trip' ? 'View trip' : 'View expenses'}
+        onPress={() => navigation.popTo('MainTabs', { screen: tab } as never)} /> : null}>
       <Title style={{ marginTop: 6 }}>{alert.title}</Title>
       <Muted style={{ marginTop: 4 }}>{timeAgo(alert.createdAt)}</Muted>
       <Text style={styles.message}>{alert.message}</Text>

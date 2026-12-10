@@ -12,7 +12,6 @@ export type RootStackParamList = {
   CreateExpense: { tripId?: string } | undefined;
   Stats: undefined;
   LoadUp: undefined;
-  OrderList: { kind: 'delivered' | 'failed' };
   FinishTrip: undefined;
   TripFinished: { name: string; delivered: number; failed: number; km: number | null };
   AlertDetail: { alert: Alert };

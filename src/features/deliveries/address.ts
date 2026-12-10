@@ -27,8 +27,3 @@ export function splitAddress(address = '', district?: string): { street: string;
   const street = at > 0 ? parts.slice(0, at).join(', ') : parts[0];
   return { street, area };
 }
-
-/** 0772781324 → 077 278 1324; anything else is shown as stored. */
-export function formatPhone(phone: string): string {
-  return /^0\d{9}$/.test(phone) ? `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}` : phone;
-}

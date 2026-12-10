@@ -3,7 +3,7 @@ import { getTokens, clearTokens, saveTokens, saveDriverId, getDriverId, saveAvai
 import api, { onAuthExpired, isSessionRejected } from '../core/api/client';
 import type { LoginResponse } from '../core/api/types';
 import { useLocationTracking } from '../features/location/hooks/useLocationTracking';
-import { useAppPermissions } from '../features/permissions/hooks/useAppPermissions';
+import PermissionPrompts from '../features/permissions/PermissionPrompts';
 import { registerFcmToken } from '../core/notifications/registerFcmToken';
 import messaging from '@react-native-firebase/messaging';
 
@@ -40,7 +40,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     mustChangePassword: false,
   });
 
-  useAppPermissions();
   const { isTracking } = useLocationTracking(state.isAuthenticated, state.driverId ?? undefined);
 
   useEffect(() => {
@@ -199,6 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ ...state, login, logout, updateAvailability, setAvailability, clearMustChangePassword, registerFcmNavigationHandler }}>
       {children}
+      <PermissionPrompts />
     </AuthContext.Provider>
   );
 }

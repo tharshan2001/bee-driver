@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
@@ -122,7 +123,12 @@ export default function DashboardScreen() {
     <Screen tab footer={footer} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} />}>
       <View style={styles.header}>
         <Muted>{name ? `Hi, ${name}` : 'Hi'}</Muted>
-        <Title size={26}>{trip?.name ?? 'Today'}</Title>
+        {trip ? (
+          <View style={styles.route} accessible accessibilityLabel={`Route: ${trip.name}`}>
+            <MaterialCommunityIcons name="navigation-variant-outline" size={24} color={colors.textPrimary} />
+            <Title size={22} style={{ flex: 1 }}>{trip.name}</Title>
+          </View>
+        ) : <Title size={26}>Today</Title>}
       </View>
       {body}
     </Screen>
@@ -190,6 +196,7 @@ function Line({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   header: { marginBottom: 0 },
+  route: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   hero: { marginTop: 8 },
   compact: { marginTop: 14, paddingTop: 18, paddingBottom: 18 },
   compactTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },

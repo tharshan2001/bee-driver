@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api from '../../../core/api/client';
@@ -9,7 +9,7 @@ import SwipeToConfirm from '../../../shared/components/SwipeToConfirm';
 import Touchable from '../../../shared/components/Touchable';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
-import { Amount, Card, Link, Muted, Notice, Row, Title } from '../../../shared/components/ui';
+import { Amount, Card, Chips, Link, Muted, Notice, Row, Title } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/context/ToastContext';
 import { haptics } from '../../../shared/haptics';
 import { formatAmount } from '../../../core/utils/helpers';
@@ -26,6 +26,9 @@ export default function TripScreen() {
   const toast = useToast();
   const { trip, deliveries, loading, error, refresh } = useTrip();
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
+  /** No filter shows the whole list. */
+  const [filter, setFilter] = useState<'todo' | 'delivered' | 'failed' | null>(null);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -86,70 +89,76 @@ export default function TripScreen() {
 
   const finished = s.left.length === 0;
   const open = (orderId: string) => navigation.navigate('DeliveryDetail', { orderId });
+  // One list: what is still to do, then what is finished, each marked.
+  const all = filter === 'todo' ? s.left : filter === 'delivered' ? s.delivered : filter === 'failed' ? s.failed
+    : [...s.left, ...s.delivered, ...s.failed];
+  // Looks in whatever someone might remember: the name, the road, the phone or the order number.
+  const wanted = query.trim().toLowerCase();
+  const found = wanted
+    ? all.filter((d) => [d.customer.name, d.customer.address, d.customer.district, d.customer.phone, d.orderNumber]
+      .some((v) => v?.toLowerCase().includes(wanted)))
+    : all;
 
   return (
     <Screen tab refreshControl={pulling}
       footer={finished ? <Button title="Finish trip" onPress={() => navigation.navigate('FinishTrip')} /> : null}
       header={<>
-        <Title>{trip.name}</Title>
-        <Muted>
-          {finished ? `${s.done} of ${s.total} done` : `${s.left.length} to do · LKR ${formatAmount(s.toCollect)} to collect`}
-        </Muted>
+        <View style={styles.search}>
+          <Ionicons name="search" size={18} color={colors.textTertiary} />
+          <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} returnKeyType="search"
+            placeholder="Search name or address" placeholderTextColor={colors.textTertiary}
+            autoCorrect={false} accessibilityLabel="Search deliveries" />
+          {!!query && (
+            <Touchable onPress={() => setQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+            </Touchable>
+          )}
+        </View>
 
-        <View style={styles.strip}>
-          <Action icon="checkmark-circle" color={colors.success} label={`Delivered ${s.delivered.length}`}
-            onPress={() => navigation.navigate('OrderList', { kind: 'delivered' })} />
-          <View style={styles.rule} />
-          <Action icon="close-circle" color={colors.danger} label={`Failed ${s.failed.length}`}
-            onPress={() => navigation.navigate('OrderList', { kind: 'failed' })} />
-          <View style={styles.rule} />
-          <Action icon="receipt-outline" color={colors.textPrimary} label="Expense"
-            onPress={() => navigation.navigate('CreateExpense', { tripId: trip.id })} />
+        <View style={styles.filters}>
+          <Chips value={filter} onChange={(next) => setFilter(next === filter ? null : next)} options={[
+            { key: 'todo', label: `To deliver ${s.left.length}` },
+            { key: 'delivered', label: `Delivered ${s.delivered.length}` },
+            { key: 'failed', label: `Failed ${s.failed.length}` },
+          ]} />
         </View>
       </>}>
 
-      {finished ? (
-        <Notice mood="excited" title="All done" sub="Finish the trip when you are back." />
-      ) : (
-        <>
-          {s.toLoad.length > 0 && (
-            <Link icon="cube-outline" title={`Load ${plural(s.toLoad.length, 'new order')}`}
-              onPress={() => navigation.navigate('LoadUp')} />
-          )}
-          <View style={styles.list}>
-            {s.left.map((d, i) => {
-              const { street, area } = splitAddress(d.customer.address, d.customer.district);
-              return (
-                <Row key={d.orderId} title={d.customer.name} last={i === s.left.length - 1}
-                  sub={[street, area].filter((p, n, all) => p && all.indexOf(p) === n).join(', ')}
-                  tag={statusOf(d) === 'IN_TRANSIT' ? 'On the way' : undefined}
-                  right={owedBy(d) > 0 ? formatAmount(owedBy(d)) : 'Paid'}
-                  onPress={() => open(d.orderId)} />
-              );
-            })}
-          </View>
-        </>
+      {s.toLoad.length > 0 && (
+        <Link icon="cube-outline" title={`Load ${plural(s.toLoad.length, 'new order')}`}
+          onPress={() => navigation.navigate('LoadUp')} />
       )}
+      <View style={styles.list}>
+        {found.length === 0 && !!wanted && <Muted>No delivery matches “{query.trim()}”.</Muted>}
+        {found.length === 0 && !wanted && filter === 'delivered' && <Muted>Nothing delivered yet.</Muted>}
+        {found.length === 0 && !wanted && filter === 'failed' && <Muted>Nothing has failed.</Muted>}
+        {found.map((d, i) => {
+          const { street, area } = splitAddress(d.customer.address, d.customer.district);
+          const delivered = s.delivered.includes(d);
+          const failed = s.failed.includes(d);
+          // Still to do: what to collect. Finished: what the order was worth.
+          const amount = delivered || failed ? d.orderInfo.total : owedBy(d);
+          return (
+            <Row key={d.orderId} title={d.customer.name} last={i === found.length - 1}
+              sub={[street, area].filter((p, n, parts) => p && parts.indexOf(p) === n).join(', ')}
+              tag={delivered ? 'Delivered' : failed ? 'Failed' : statusOf(d) === 'IN_TRANSIT' ? 'On the way' : undefined}
+              tagColor={delivered ? colors.success : failed ? colors.danger : undefined}
+              right={amount > 0 ? formatAmount(amount) : 'Paid'}
+              onPress={() => open(d.orderId)} />
+          );
+        })}
+      </View>
     </Screen>
-  );
-}
-
-function Action({ icon, color, label, onPress }: {
-  icon: keyof typeof Ionicons.glyphMap; color: string; label: string; onPress: () => void;
-}) {
-  return (
-    <Touchable style={styles.action} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-      <Ionicons name={icon} size={22} color={color} />
-      <Text style={styles.actionText}>{label}</Text>
-    </Touchable>
   );
 }
 
 const styles = StyleSheet.create({
   note: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, marginTop: 2 },
-  strip: { flexDirection: 'row', marginTop: 18, backgroundColor: colors.surface, borderRadius: radius },
-  rule: { width: 1, backgroundColor: colors.background },
-  action: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14 },
-  actionText: { fontFamily: fonts.body, fontSize: 13, color: colors.textPrimary },
   list: { marginTop: 8 },
+  filters: { marginTop: 12 },
+  search: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 16,
+    backgroundColor: colors.surface, borderRadius: radius,
+  },
+  searchInput: { flex: 1, paddingVertical: 10, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
 });

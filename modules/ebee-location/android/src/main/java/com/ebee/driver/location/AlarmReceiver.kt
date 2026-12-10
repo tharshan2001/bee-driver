@@ -57,7 +57,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val prefs = context.getSharedPreferences("location_prefs", Context.MODE_PRIVATE)
         val wasActive = prefs.getBoolean("was_active", false)
-        if (!wasActive) return
+        if (!wasActive || !LocationAccess.grantedInBackground(context)) return
 
         val running = NativeLocationService.isServiceRunning()
         if (!running) {

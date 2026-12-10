@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../../core/api/client';
 import type { DriverDelivery } from '../../../core/api/types';
@@ -20,7 +21,7 @@ import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts, gutter } from '../../../shared/theme';
 import { useTrip } from '../../trips/TripContext';
 import { owedBy, statusOf } from '../../trips/summary';
-import { formatPhone, splitAddress } from '../address';
+import { splitAddress } from '../address';
 
 const REASONS = ['Nobody home', 'Wrong address', 'Refused', 'Damaged', 'Other'].map((r) => ({ key: r, label: r }));
 
@@ -124,7 +125,6 @@ export default function DeliveryDetailScreen() {
         <Button variant="quiet" icon="call" title="Call" style={{ flex: 1 }}
           onPress={() => launch(`tel:${delivery.customer.phone}`, "Couldn't open the phone")} />
       </View>
-      <Muted style={styles.phone}>{formatPhone(delivery.customer.phone ?? '')}</Muted>
 
       {!!note && <Card><Muted>From the office</Muted><Text style={styles.note}>{note}</Text></Card>}
 
@@ -142,6 +142,10 @@ export default function DeliveryDetailScreen() {
       <View style={{ marginTop: 8 }}>
         {delivery.items.map((item, i) => (
           <Row key={i} title={`${item.quantity} × ${item.productName ?? item.name}`}
+            // A picture to match against the box; combo lines and unphotographed products get a plain one.
+            left={item.imageUrl
+              ? <Image source={{ uri: item.imageUrl }} style={styles.product} />
+              : <View style={[styles.product, styles.noPhoto]}><Ionicons name="cube-outline" size={24} color={colors.textTertiary} /></View>}
             sub={status === 'DELIVERED' ? 'Handed over' : 'Hand over'} last={i === delivery.items.length - 1} />
         ))}
       </View>
@@ -198,10 +202,11 @@ function ReportSheet({ visible, onClose, onSubmit }: {
 const styles = StyleSheet.create({
   street: { fontFamily: fonts.body, fontSize: 18, color: colors.textPrimary, marginTop: 8 },
   contact: { flexDirection: 'row', gap: 12, marginTop: 20 },
-  phone: { textAlign: 'center', fontSize: 13, marginTop: 8 },
   note: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, marginTop: 2 },
   paid: { fontFamily: fonts.medium, fontSize: 15, color: colors.success },
   failed: { fontFamily: fonts.medium, fontSize: 15, color: colors.danger },
+  product: { width: 56, height: 56, borderRadius: 12, backgroundColor: colors.surface },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
   proof: { width: '100%', height: 130, borderRadius: 20, marginTop: 10, backgroundColor: colors.surface },
   overlay: { flex: 1, backgroundColor: colors.overlay },
   sheet: {
