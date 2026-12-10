@@ -43,6 +43,7 @@ export async function showLocalNotification(remoteMessage: any) {
         body,
         data: { orderId },
         sound: SOUND,
+        color: '#FFC107',
       },
       trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
     });
