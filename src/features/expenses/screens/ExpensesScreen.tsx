@@ -6,15 +6,24 @@ import type { Expense } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
-import { Amount, Notice, Row } from '../../../shared/components/ui';
+import { Muted, Notice, Row, Title } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/context/ToastContext';
-import { formatAmount, formatDate } from '../../../core/utils/helpers';
+import { formatAmount } from '../../../core/utils/helpers';
+import { colors } from '../../../shared/theme';
+import { useTrip } from '../../trips/TripContext';
 
 const title = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ');
+
+// Within one trip the year says nothing.
+const day = (v: string) => new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const STATUS_COLOR: Record<string, string> = {
+  PENDING: colors.primaryText, APPROVED: colors.success, PAID: colors.success, REJECTED: colors.danger,
+};
 
 export default function ExpensesScreen() {
   const navigation = useNavigation<RootStackNav>();
   const toast = useToast();
+  const { trip } = useTrip();
   const [data, setData] = useState<Expense[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -31,21 +40,32 @@ export default function ExpensesScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const waiting = (data ?? []).filter((e) => e.status === 'PENDING').reduce((sum, e) => sum + e.amount, 0);
+  // Only the current trip's; older ones stay with the office.
+  const mine = trip && data ? data.filter((e) => e.tripId === trip.id) : [];
+  // A rejected claim is money the office is not counting.
+  const total = mine.filter((e) => e.status !== 'REJECTED').reduce((sum, e) => sum + e.amount, 0);
+
+  const waiting = mine.filter((e) => e.status === 'PENDING').reduce((sum, e) => sum + e.amount, 0);
 
   return (
-    <Screen back="Expenses"
+    <Screen tab
+      header={trip && mine.length > 0 ? <>
+        <Muted>Total expenses</Muted>
+        <Title size={34} style={{ paddingTop: 12 }}>LKR {formatAmount(total)}</Title>
+        {waiting > 0 && <Muted>LKR {formatAmount(waiting)} waiting for approval</Muted>}
+      </> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
-      footer={<Button title="Add expense" icon="add" onPress={() => navigation.navigate('CreateExpense')} />}>
-      {data && data.length === 0 && <Notice mood="calm" title="No expenses yet" />}
-      {data && data.length > 0 && (
+      footer={trip ? <Button title="Add expense" icon="add" onPress={() => navigation.navigate('CreateExpense', { tripId: trip.id })} /> : null}>
+      {data && !trip && <Notice mood="calm" title="No trip right now" sub="Expenses are added to a trip." />}
+      {data && trip && mine.length === 0 && <Notice mood="calm" title="No expenses yet" sub={`Nothing added to ${trip.name}.`} />}
+      {trip && mine.length > 0 && (
         <>
-          <Amount tint="yellow" size={34} label="Waiting for approval" value={`LKR ${formatAmount(waiting)}`} />
           <View style={{ marginTop: 8 }}>
-            {data.map((e, i) => (
-              <Row key={e.id} title={e.description || title(e.category)} last={i === data.length - 1}
-                sub={`${title(e.category)} · ${formatDate(e.date)} · ${title(e.status)}`}
-                danger={e.status === 'REJECTED'} right={formatAmount(e.amount)} />
+            {mine.map((e, i) => (
+              <Row key={e.id} title={e.description || title(e.category)} last={i === mine.length - 1}
+                tag={title(e.status)} tagColor={STATUS_COLOR[e.status] ?? colors.textTertiary}
+                sub={[`${title(e.category)} · ${day(e.date)}`, e.status === 'REJECTED' && e.rejectionReason].filter(Boolean).join('\n')}
+                right={formatAmount(e.amount)} />
             ))}
           </View>
         </>

@@ -23,6 +23,11 @@ class LocationModule(reactContext: ReactApplicationContext) :
         try {
             val ctx = reactApplicationContext
 
+            if (!LocationAccess.granted(ctx)) {
+                promise.reject("NO_PERMISSION", "Location permission is not allowed.")
+                return
+            }
+
             val driverId = getDriverId()
 
             if (driverId.isEmpty()) {

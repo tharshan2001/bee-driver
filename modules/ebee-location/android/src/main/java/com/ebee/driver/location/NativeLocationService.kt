@@ -102,7 +102,7 @@ class NativeLocationService : Service() {
                 driverId = intent.getStringExtra(EXTRA_DRIVER_ID) ?: driverId
 
                 Log.d(TAG, "START — driverId: $driverId")
-                startForeground(NOTIFICATION_ID, buildNotification())
+                if (!goForeground()) return START_NOT_STICKY
                 if (isRunning) {
                     // Already tracking: this is a new token. Use it for the next connection without
                     // registering a second set of location updates.
@@ -117,11 +117,25 @@ class NativeLocationService : Service() {
         if (intent == null) {
             Log.d(TAG, "START_STICKY restart")
             readFromPrefs()
-            startForeground(NOTIFICATION_ID, buildNotification())
+            if (!goForeground()) return START_NOT_STICKY
             startTracking()
             return START_STICKY
         }
         return START_STICKY
+    }
+
+    /** False, with the service stopped, when Android will not let location run. */
+    private fun goForeground(): Boolean {
+        if (LocationAccess.granted(this)) {
+            try {
+                startForeground(NOTIFICATION_ID, buildNotification())
+                return true
+            } catch (e: SecurityException) {
+                Log.e(TAG, "Not allowed to track: ${e.message}")
+            }
+        }
+        stopSelf()
+        return false
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

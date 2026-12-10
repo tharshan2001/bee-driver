@@ -17,9 +17,9 @@ export default function ChangePasswordScreen() {
   const [loading, setLoading] = useState(false);
 
   async function handleChange() {
-    if (!currentPassword || !newPassword) { haptics.error(); return Alert.alert('Error', 'All fields required'); }
-    if (newPassword.length < 6) { haptics.error(); return Alert.alert('Error', 'New password min 6 characters'); }
-    if (newPassword !== confirmPassword) { haptics.error(); return Alert.alert('Error', 'Passwords do not match'); }
+    if (!currentPassword || !newPassword) { haptics.error(); return toast.show({ type: 'error', title: 'All fields required' }); }
+    if (newPassword.length < 6) { haptics.error(); return toast.show({ type: 'error', title: 'New password min 6 characters' }); }
+    if (newPassword !== confirmPassword) { haptics.error(); return toast.show({ type: 'error', title: 'Passwords do not match' }); }
 
     setLoading(true);
     try {
@@ -29,7 +29,7 @@ export default function ChangePasswordScreen() {
       navigation.goBack();
     } catch (err: any) {
       haptics.error();
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to change password');
+      toast.show({ type: 'error', title: err?.response?.data?.message || 'Failed to change password' });
     } finally {
       setLoading(false);
     }

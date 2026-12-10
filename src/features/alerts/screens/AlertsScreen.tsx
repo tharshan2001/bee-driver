@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, RefreshControl, StyleSheet, Alert, Platform } from 'react-native';
+import { View, RefreshControl, StyleSheet, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { haptics } from '../../../shared/haptics';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import messaging from '@react-native-firebase/messaging';
@@ -8,6 +9,8 @@ import api from '../../../core/api/client';
 import { cacheData, getCachedData } from '../../../core/storage/storage';
 import type { Alert as AlertType } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
+import { isBadNews } from '../about';
+import ConfirmSheet from '../../../shared/components/ConfirmSheet';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import { useToast } from '../../../shared/context/ToastContext';
 import { timeAgo } from '../../../core/utils/helpers';
@@ -41,6 +44,16 @@ export default function AlertsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  // A notification that arrived while the app was open. Kept after closing so the sheet can slide away.
+  const [incoming, setIncoming] = useState<{ alert: AlertType; orderId?: string } | null>(null);
+  const [popup, setPopup] = useState(false);
+
+  function view() {
+    setPopup(false);
+    if (!incoming) return;
+    if (incoming.orderId) navigation.navigate('DeliveryDetail', { orderId: incoming.orderId });
+    else navigation.navigate('AlertDetail', { alert: incoming.alert });
+  }
 
   const unreadCount = data.filter((a) => !a.read).length;
 
@@ -89,19 +102,8 @@ export default function AlertsScreen() {
             });
             const orderId = remoteMessage?.data?.orderId as string | undefined;
             const isDelivery = alert.type?.toLowerCase().includes('delivery');
-            Alert.alert(alert.title, alert.message || '', [
-              { text: 'Dismiss', style: 'cancel' },
-              {
-                text: 'View',
-                onPress: () => {
-                  if (isDelivery && orderId) {
-                    navigation.navigate('DeliveryDetail', { orderId });
-                  } else {
-                    navigation.navigate('AlertDetail', { alert });
-                  }
-                },
-              },
-            ]);
+            setIncoming({ alert, orderId: isDelivery ? orderId : undefined });
+            setPopup(true);
           }
           await showLocalNotification(remoteMessage);
         } catch (e) {
@@ -139,17 +141,21 @@ export default function AlertsScreen() {
       {data.map((item, i) => (
         <Row key={item.id} title={item.title} last={i === data.length - 1}
           sub={`${item.message} · ${timeAgo(item.createdAt)}`}
-          left={<View style={[styles.dot, item.read && { backgroundColor: 'transparent' }]} accessibilityLabel={item.read ? undefined : 'Unread'} />}
+          bold={!item.read} danger={isBadNews(item)}
+          left={<Ionicons name="ellipse" size={10} color={item.read ? colors.background : colors.primary}
+            accessibilityLabel={item.read ? undefined : 'Unread'} />}
           onPress={() => {
             setData((prev) => prev.map((a) => (a.id === item.id ? { ...a, read: true } : a)));
             navigation.navigate('AlertDetail', { alert: item });
           }} />
       ))}
+
+      <ConfirmSheet visible={popup} title={incoming?.alert.title ?? ''} message={incoming?.alert.message}
+        action="View" dismiss="Not now" onConfirm={view} onClose={() => setPopup(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 });

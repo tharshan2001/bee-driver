@@ -27,7 +27,7 @@ class BootReceiver : BroadcastReceiver() {
             val authToken = prefs.getString("auth_token", "") ?: ""
             val driverId = prefs.getString("driver_id", "") ?: ""
 
-            if (!wasActive || driverId.isEmpty() || authToken.isEmpty()) {
+            if (!LocationAccess.grantedInBackground(ctx) || !wasActive || driverId.isEmpty() || authToken.isEmpty()) {
                 Log.d(TAG, "Not auto-starting — wasActive=$wasActive, driverId=$driverId, hasToken=${authToken.isNotEmpty()}")
                 return
             }

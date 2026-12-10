@@ -38,7 +38,7 @@ module.exports = {
     userInterfaceStyle: 'light',
     splash: {
       image: './assets/splash-icon.png',
-      backgroundColor: '#FFF3CD', // the same tint as the in-app launch screen
+      backgroundColor: '#FFFFFF', // plain, so the in-app launch screen is the only one seen
       resizeMode: 'contain',
     },
     ios: {
@@ -103,7 +103,8 @@ module.exports = {
       'expo-task-manager',
       'expo-font',
       'expo-video',
-      'expo-notifications',
+      ['expo-notifications', { sounds: ['./assets/sounds/ebee_hop.wav'], icon: './assets/notification-icon.png' }],
+      './plugins/withNotificationMascot',
       '@react-native-firebase/app',
       '@react-native-firebase/messaging',
     ],

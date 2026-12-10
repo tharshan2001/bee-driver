@@ -55,7 +55,7 @@ export default function LoginScreen() {
   return (
     <Screen footer={<Button title="Sign in" onPress={handleLogin} loading={loading} />} contentStyle={styles.content}>
       {/* Eyelids down while a hidden password is being typed. */}
-      <Mascot mood="wave" height={keyboard ? 90 : 170} eyesClosed={typingPassword && !showPassword} style={styles.mascot} />
+      <Mascot mood="calm" height={keyboard ? 90 : 170} eyesClosed={typingPassword && !showPassword} style={styles.mascot} />
       <Title>Sign in</Title>
       <TextField label="Email" value={email} onChangeText={setEmail} error={errors.email}
         keyboardType="email-address" autoCapitalize="none" placeholder="name@example.com" />

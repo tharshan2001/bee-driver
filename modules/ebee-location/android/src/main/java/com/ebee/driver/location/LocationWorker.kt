@@ -22,7 +22,7 @@ class LocationWorker(
         val prefs = applicationContext.getSharedPreferences("location_prefs", Context.MODE_PRIVATE)
         val wasActive = prefs.getBoolean("was_active", false)
 
-        if (!wasActive) {
+        if (!wasActive || !LocationAccess.grantedInBackground(applicationContext)) {
             Log.d(TAG, "Tracking not active — skipping")
             return Result.success()
         }

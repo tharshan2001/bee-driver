@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import Touchable from '../../../shared/components/Touchable';
 import { haptics } from '../../../shared/haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -34,7 +34,7 @@ export default function ProfileScreen() {
         setLicense(p.licenseNumber || '');
       }
     }).catch((err: any) => {
-      Alert.alert('Error', err?.message || 'Failed to load profile');
+      toast.show({ type: 'error', title: err?.message || 'Failed to load profile' });
     });
   }, []);
 
@@ -55,7 +55,7 @@ export default function ProfileScreen() {
       setProfile((prev) => prev ? { ...prev, firstName: firstName.trim(), lastName: lastName.trim(), phoneNumber: phoneNumber || prev.phoneNumber, licenseNumber: license.trim() } : prev);
     } catch (err: any) {
       haptics.error();
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to update');
+      toast.show({ type: 'error', title: err?.response?.data?.message || 'Failed to update' });
     } finally {
       setSaving(false);
     }
@@ -82,7 +82,7 @@ export default function ProfileScreen() {
         toast.show({ type: 'success', title: 'Profile photo updated' });
       } catch (err: any) {
         haptics.error();
-        Alert.alert('Error', err?.response?.data?.message || 'Failed to upload photo');
+        toast.show({ type: 'error', title: err?.response?.data?.message || 'Failed to upload photo' });
       }
     }
   }

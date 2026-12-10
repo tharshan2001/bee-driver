@@ -7,7 +7,7 @@ import { colors, gutter } from '../theme';
 export default function ErrorScreen({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <View style={styles.container}>
-      <Notice mood="calm" title="That didn't work" sub={message} height={140} />
+      <Notice mood="surprised" title="That didn't work" sub={message} height={140} />
       {onRetry && <Button title="Try again" onPress={onRetry} style={{ marginBottom: 14 }} />}
     </View>
   );

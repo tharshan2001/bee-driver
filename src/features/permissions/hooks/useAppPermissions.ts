@@ -1,67 +1,102 @@
-import { useEffect, useRef } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { cacheData, getCachedData } from '../../../core/storage/storage';
 
 const PERMISSION_CHECKED_KEY = 'permissions-checked-v2';
 
-export function useAppPermissions() {
-  const requestedRef = useRef(false);
-
-  useEffect(() => {
-    if (requestedRef.current) return;
-    requestedRef.current = true;
-    requestAllPermissions();
-  }, []);
+/** Something the app needs that is off, to be explained on screen. */
+export interface Blocked {
+  title: string;
+  message: string;
+  /** The label of the button that puts it right. */
+  action: string;
+  fix: () => unknown;
 }
 
-async function requestAllPermissions() {
-  const alreadyChecked = await getCachedData<boolean>(PERMISSION_CHECKED_KEY);
-  if (alreadyChecked) return;
+export function useAppPermissions() {
+  const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const busy = useRef(false);
 
-  if (Platform.OS !== 'android') return;
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
 
-  // 1. Foreground location
-  const fg = await Location.getForegroundPermissionsAsync();
-  if (fg.status !== 'granted') {
-    const result = await Location.requestForegroundPermissionsAsync();
-    if (result.status !== 'granted') {
-      Alert.alert(
-        'Location Required',
-        'eBee Go needs location access to track your position.',
-        [{ text: 'Open Settings', onPress: () => Linking.openSettings() }],
-      );
-      return;
+    async function check(firstRun: boolean) {
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        setBlocked(await findBlocked(firstRun));
+      } finally {
+        busy.current = false;
+      }
     }
+
+    check(true);
+    // Location can be switched off from outside the app, so look again every time it comes back.
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(false); });
+    return () => sub.remove();
+  }, []);
+
+  return { blocked, dismiss: () => setBlocked(null) };
+}
+
+/** Allows from the phone's own box while Android still shows it, otherwise opens the app's settings. */
+async function allowLocation() {
+  const { granted, canAskAgain } = await Location.getForegroundPermissionsAsync();
+  if (granted) return;
+  if (canAskAgain) await Location.requestForegroundPermissionsAsync();
+  else await Linking.openSettings();
+}
+
+async function findBlocked(firstRun: boolean): Promise<Blocked | null> {
+  let location = await Location.getForegroundPermissionsAsync();
+  if (!location.granted && firstRun && location.canAskAgain) {
+    location = await Location.requestForegroundPermissionsAsync();
+  }
+  if (!location.granted) {
+    return {
+      title: 'Allow location',
+      message: 'eBee Go needs your location to share where your deliveries are.',
+      action: 'Allow location',
+      fix: allowLocation,
+    };
   }
 
-  // 2. Background location (Android 10+)
-  const bg = await Location.getBackgroundPermissionsAsync();
-  if (bg.status !== 'granted') {
-    const result = await Location.requestBackgroundPermissionsAsync();
-    if (result.status !== 'granted') {
-      Alert.alert(
-        'Background Location Required',
-        'eBee Go needs "Allow all the time" location to keep tracking when the screen is off.',
-        [{ text: 'Open Settings', onPress: () => Linking.openSettings() }],
-      );
-      return;
-    }
+  if (!(await Location.hasServicesEnabledAsync())) {
+    return {
+      title: 'Turn on location',
+      message: 'Location is switched off on this phone.',
+      action: 'Turn on',
+      // Rejects if the person says no, which needs nothing from us.
+      fix: () => Location.enableNetworkProviderAsync().catch(() => {}),
+    };
   }
 
-  // 3. Notification (Android 13+)
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  if (existingStatus !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(
-        'Notifications Required',
-        'eBee Go needs notification permission to alert you of new deliveries.',
-        [{ text: 'Open Settings', onPress: () => Linking.openSettings() }],
-      );
-    }
+  return firstRun ? askTheRest() : null;
+}
+
+/** Background location and notifications, asked for once. */
+async function askTheRest(): Promise<Blocked | null> {
+  if (await getCachedData<boolean>(PERMISSION_CHECKED_KEY)) return null;
+  const openSettings = { action: 'Open Settings', fix: () => Linking.openSettings() };
+
+  let background = await Location.getBackgroundPermissionsAsync();
+  if (!background.granted) background = await Location.requestBackgroundPermissionsAsync();
+  if (!background.granted) {
+    return {
+      title: 'Allow all the time',
+      message: 'Choose "Allow all the time" so tracking carries on when the screen is off.',
+      ...openSettings,
+    };
   }
 
+  let notifications = await Notifications.getPermissionsAsync();
+  if (!notifications.granted) notifications = await Notifications.requestPermissionsAsync();
   cacheData(PERMISSION_CHECKED_KEY, true);
+  return notifications.granted ? null : {
+    title: 'Allow notifications',
+    message: 'So you hear about new deliveries.',
+    ...openSettings,
+  };
 }

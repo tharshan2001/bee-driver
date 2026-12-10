@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { Image, StyleSheet, View, Text } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
-import Mascot from '../../../shared/components/Mascot';
 import { colors } from '../../../shared/theme';
 
-const SPLASH_MIN_MS = 2_000; // the parcel lands, then the name appears
+// Buzz from the character sheet's "Always Here" pose, holding a package.
+const BUZZ = require('../../../../assets/bee/buzz-package.webp');
+
+const SPLASH_MIN_MS = 2_000; // long enough to see the mascot and the name
 const SPLASH_TIMEOUT_MS = 4_000;
 
 export default function SplashScreen() {
@@ -57,8 +59,8 @@ export default function SplashScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <Mascot mood="parcel" height={240} />
-      <Animated.View entering={FadeInDown.delay(1100).duration(350)} style={styles.words}>
+      <Image source={BUZZ} style={styles.buzz} fadeDuration={0} accessibilityLabel="eBee mascot holding a package" />
+      <Animated.View entering={FadeInDown.delay(300).duration(350)} style={styles.words}>
         <Text style={styles.title}>eBee Go</Text>
         <Text style={styles.subtitle}>Delivering with you</Text>
       </Animated.View>
@@ -68,6 +70,7 @@ export default function SplashScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
+  buzz: { height: 260, width: 260 * 770 / 1046 },
   words: { alignItems: 'center', marginTop: 18 },
   title: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 32, color: colors.textPrimary },
   subtitle: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 15, color: colors.textTertiary, marginTop: 4 },

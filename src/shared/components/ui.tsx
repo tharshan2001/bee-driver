@@ -47,21 +47,23 @@ export function Tiles({ items }: { items: { value: string; label: string }[] }) 
   );
 }
 
-export function Row({ title, sub, right, left, tag, onPress, last, danger }: {
+export function Row({ title, sub, right, left, tag, onPress, last, danger, quiet, tagColor, bold }: {
   title: string; sub?: string; right?: string; left?: React.ReactNode; tag?: string;
-  onPress?: () => void; last?: boolean; danger?: boolean;
+  onPress?: () => void; last?: boolean; danger?: boolean; tagColor?: string; bold?: boolean;
+  /** The right-hand text needs no action, so it steps back. */
+  quiet?: boolean;
 }) {
   const body = (
     <>
       {left}
       <View style={{ flex: 1 }}>
         <View style={styles.rowTitleLine}>
-          <Text style={[styles.rowTitle, danger && { color: colors.danger }]}>{title}</Text>
-          {!!tag && <Text style={styles.tag}>{tag}</Text>}
+          <Text style={[styles.rowTitle, bold && { fontFamily: fonts.title, fontSize: 16 }, danger && { color: colors.danger }]}>{title}</Text>
+          {!!tag && <Text style={[styles.tag, !!tagColor && [styles.plainTag, { color: tagColor }]]}>{tag}</Text>}
         </View>
         {!!sub && <Muted style={{ fontSize: 13 }}>{sub}</Muted>}
       </View>
-      {!!right && <Text style={[styles.title, { fontSize: 17 }]}>{right}</Text>}
+      {!!right && (quiet ? <Muted>{right}</Muted> : <Text style={[styles.title, { fontSize: 17 }]}>{right}</Text>)}
     </>
   );
   const style = [styles.row, last && { borderBottomWidth: 0 }];
@@ -112,11 +114,17 @@ export function Notice({ mood, title, sub, height = 170 }: { mood: Mood; title: 
   );
 }
 
-export function Link({ title, onPress, icon }: { title: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap }) {
+export function Link({ title, onPress, icon, iconAfter }: {
+  title: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap;
+  /** Put the icon after the words, as for an arrow onward. */
+  iconAfter?: boolean;
+}) {
+  const mark = icon && <Ionicons name={icon} size={18} color={colors.primaryText} />;
   return (
     <Touchable style={styles.link} onPress={onPress} accessibilityRole="button">
-      {icon && <Ionicons name={icon} size={18} color={colors.primaryText} />}
+      {!iconAfter && mark}
       <Text style={styles.linkText}>{title}</Text>
+      {iconAfter && mark}
     </Touchable>
   );
 }
@@ -145,6 +153,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body, fontSize: 12, color: colors.textPrimary, backgroundColor: colors.primaryTint,
     borderRadius: 10, paddingHorizontal: 9, paddingVertical: 2, overflow: 'hidden',
   },
+  /** A coloured tag is just the word, with nothing behind it. */
+  plainTag: { backgroundColor: 'transparent', paddingHorizontal: 0 },
   segments: { flexDirection: 'row', gap: 5 },
   segment: { flex: 1, height: 6, borderRadius: 3 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
