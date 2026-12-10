@@ -20,14 +20,14 @@ export default function OrderListScreen() {
 
   return (
     <Screen back={delivered ? 'Delivered' : 'Failed'}>
-      {list.length === 0 && <Notice mood="calm" title={delivered ? 'Nothing delivered yet' : 'Nothing has failed'} />}
+      {list.length === 0 && <Notice mood={delivered ? 'calm' : 'thinking'} title={delivered ? 'Nothing delivered yet' : 'Nothing has failed'} />}
       {list.map((d, i) => (
         <Row key={d.orderId} title={d.customer.name} last={i === list.length - 1}
           sub={[areaOf(d), delivered ? time(d.deliveredAt) : d.deliveryFailureReason].filter(Boolean).join(' · ')}
           right={delivered && d.orderInfo.total ? formatAmount(d.orderInfo.total) : undefined}
           onPress={() => navigation.navigate('DeliveryDetail', { orderId: d.orderId })} />
       ))}
-      {!delivered && list.length > 0 && <Notice mood="calm" title="" height={140} />}
+      {!delivered && list.length > 0 && <Notice mood="thinking" title="" height={140} />}
     </Screen>
   );
 }

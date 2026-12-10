@@ -7,7 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import Mascot from '../../../shared/components/Mascot';
 import { colors } from '../../../shared/theme';
 
-const SPLASH_MIN_MS = 2_000; // the parcel lands, then the name appears
+const SPLASH_MIN_MS = 2_000; // long enough to see the mascot and the name
 const SPLASH_TIMEOUT_MS = 4_000;
 
 export default function SplashScreen() {
@@ -57,8 +57,8 @@ export default function SplashScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <Mascot mood="parcel" height={240} />
-      <Animated.View entering={FadeInDown.delay(1100).duration(350)} style={styles.words}>
+      <Mascot mood="happy" height={240} />
+      <Animated.View entering={FadeInDown.delay(300).duration(350)} style={styles.words}>
         <Text style={styles.title}>eBee Go</Text>
         <Text style={styles.subtitle}>Delivering with you</Text>
       </Animated.View>

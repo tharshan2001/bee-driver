@@ -42,7 +42,7 @@ export default function DashboardScreen() {
     body = (
       <>
         <Card tint="yellow" style={styles.emptyHero}>
-          <Mascot mood="calm" height={150} />
+          <Mascot mood="sleepy" height={150} />
           <Title style={{ marginTop: 14, textAlign: 'center' }}>No trip yet</Title>
           <Muted style={{ textAlign: 'center' }}>The office will add your next one.</Muted>
         </Card>
@@ -61,7 +61,7 @@ export default function DashboardScreen() {
     footer = <Button title="View trip" onPress={openTrip} />;
     body = (
       <>
-        <Hero heading={'Your trip\nis ready'} mood="parcel" done={0} total={count || 1}
+        <Hero heading={'Your trip\nis ready'} mood="happy" done={0} total={count || 1}
           caption={count ? plural(count, 'delivery') : 'Start it from the Trip tab'} />
         {(count > 0 || owed > 0) && (
           <Tiles items={[
@@ -87,7 +87,7 @@ export default function DashboardScreen() {
               <Muted>On the way to</Muted>
               <Title size={30} style={{ marginTop: 6 }}>{way.customer.name}</Title>
             </View>
-            <Mascot mood="parcel" height={122} />
+            <Mascot mood="wink" height={122} />
           </View>
           <Text style={styles.address}>{street}</Text>
           <Muted>{area}</Muted>
@@ -109,7 +109,7 @@ export default function DashboardScreen() {
     footer = <Button title="View trip" onPress={openTrip} />;
     body = (
       <>
-        <Hero heading={'All\ndone'} mood="wave" done={s.done} total={s.total} caption={`${s.done} of ${s.total} done`} />
+        <Hero heading={'All\ndone'} mood="excited" done={s.done} total={s.total} caption={`${s.done} of ${s.total} done`} />
         <Tiles items={[
           { value: `${s.delivered.length}`, label: 'delivered' },
           { value: `${s.failed.length}`, label: 'failed' },
@@ -124,7 +124,7 @@ export default function DashboardScreen() {
     footer = <Button title="Choose a delivery" onPress={openTrip} />;
     body = (
       <>
-        <Hero heading={`${s.left.length} to\ndeliver`} mood="wave" done={s.done} total={s.total} caption={`${s.done} of ${s.total} done`} />
+        <Hero heading={`${s.left.length} to\ndeliver`} mood="happy" done={s.done} total={s.total} caption={`${s.done} of ${s.total} done`} />
         <Tiles items={[
           { value: formatAmount(s.toCollect), label: 'LKR to collect' },
           { value: `${s.delivered.length} · ${s.failed.length}`, label: 'delivered · failed' },

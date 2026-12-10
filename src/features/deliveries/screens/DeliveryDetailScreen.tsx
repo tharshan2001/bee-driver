@@ -177,7 +177,7 @@ function ReportSheet({ visible, onClose, onSubmit }: {
     <Modal visible={visible} transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Close" />
       <View style={[styles.sheet, { paddingBottom: (keyboard || insets.bottom) + 16 }]}>
-        {!keyboard && <Mascot mood="calm" height={102} style={{ alignSelf: 'center', marginBottom: 8 }} />}
+        {!keyboard && <Mascot mood="thinking" height={102} style={{ alignSelf: 'center', marginBottom: 8 }} />}
         <Title size={24}>What went wrong?</Title>
         <View style={{ marginVertical: 16 }}>
           <Chips options={REASONS} value={reason} onChange={setReason} />

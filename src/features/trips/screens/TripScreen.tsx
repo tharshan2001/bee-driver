@@ -42,7 +42,7 @@ export default function TripScreen() {
   if (!trip) {
     return (
       <Screen tab refreshControl={pulling}>
-        <Notice mood="calm" title="No trip yet" sub="The office will add your next one." />
+        <Notice mood="sleepy" title="No trip yet" sub="The office will add your next one." />
       </Screen>
     );
   }
@@ -107,7 +107,7 @@ export default function TripScreen() {
       </View>
 
       {finished ? (
-        <Notice mood="wave" title="All done" sub="Finish the trip when you are back." />
+        <Notice mood="excited" title="All done" sub="Finish the trip when you are back." />
       ) : (
         <>
           {s.toLoad.length > 0 && (

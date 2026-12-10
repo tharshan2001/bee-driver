@@ -12,7 +12,7 @@ export default function TripFinishedScreen() {
 
   return (
     <Screen footer={<Button title="Done" onPress={() => navigation.popTo('MainTabs', { screen: 'Home' } as never)} />}>
-      <Notice mood="wave" title="Trip finished" sub={line} />
+      <Notice mood="excited" title="Trip finished" sub={line} />
     </Screen>
   );
 }
