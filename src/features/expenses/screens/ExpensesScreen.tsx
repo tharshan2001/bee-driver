@@ -1,122 +1,55 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, RefreshControl, StyleSheet, Alert } from 'react-native';
-import Touchable from '../../../shared/components/Touchable';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useCallback, useState } from 'react';
+import { RefreshControl, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api from '../../../core/api/client';
 import type { Expense } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
-import Badge from '../../../shared/components/StatusBadge';
-import EmptyState from '../../../shared/components/EmptyState';
-import { formatDate, formatMoney } from '../../../core/utils/helpers';
-import { colors } from '../../../shared/theme';
+import Screen from '../../../shared/components/Screen';
+import Button from '../../../shared/components/Button';
+import { Amount, Notice, Row } from '../../../shared/components/ui';
+import { useToast } from '../../../shared/context/ToastContext';
+import { formatAmount, formatDate } from '../../../core/utils/helpers';
 
-type Nav = RootStackNav;
-
-const filters: (string | null)[] = [null, 'PENDING', 'APPROVED', 'REJECTED'];
+const title = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ');
 
 export default function ExpensesScreen() {
-  const insets = useSafeAreaInsets();
-  const navigation = useNavigation<Nav>();
-  const [data, setData] = useState<Expense[]>([]);
-  const [filter, setFilter] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const navigation = useNavigation<RootStackNav>();
+  const toast = useToast();
+  const [data, setData] = useState<Expense[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchExpenses = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      const res = await api.get('/driver/expenses', { params: { status: filter } });
-      if (res.data?.success && res.data?.data) setData(res.data.data);
+      const res = await api.get('/driver/expenses');
+      setData(res.data?.data ?? []);
     } catch {
-      Alert.alert('Error', 'Failed to load expenses');
+      toast.show({ type: 'error', title: 'Could not load expenses' });
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  }, [filter]);
+  }, [toast]);
 
-  useEffect(() => { fetchExpenses(); }, [fetchExpenses]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  useFocusEffect(useCallback(() => { fetchExpenses(); }, [fetchExpenses]));
-
-  const categoryIcon = (cat: string) => {
-    const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
-      PETROL: 'car-outline', FUEL: 'car-outline', MAINTENANCE: 'build-outline', PARKING: 'car-outline',
-      TOLL: 'cash-outline', OTHER: 'receipt-outline',
-    };
-    return icons[cat.toUpperCase()] || 'receipt-outline';
-  };
+  const waiting = (data ?? []).filter((e) => e.status === 'PENDING').reduce((sum, e) => sum + e.amount, 0);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.filterRow}>
-        {filters.map((item) => (
-          <Touchable
-            key={item || 'all'}
-            style={[styles.filterTab, filter === item && styles.filterTabActive]}
-            onPress={() => setFilter(item)}
-          >
-            <Text style={[styles.filterText, filter === item && styles.filterTextActive]}>
-              {item || 'All'}
-            </Text>
-            {filter === item && <View style={styles.filterUnderline} />}
-          </Touchable>
-        ))}
-      </View>
-
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View style={styles.item}>
-            <Ionicons name={categoryIcon(item.category)} size={20} color={colors.textTertiary} style={{ marginRight: 12 }} />
-            <View style={styles.itemContent}>
-              <Text style={styles.description}>{item.description}</Text>
-              <Text style={styles.meta}>{item.category} · {formatDate(item.date)}</Text>
-            </View>
-            <View style={styles.itemRight}>
-              <Text style={styles.amount}>{formatMoney(item.amount)}</Text>
-              <Badge status={item.status} compact />
-            </View>
+    <Screen back="Expenses"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
+      footer={<Button title="Add expense" icon="add" onPress={() => navigation.navigate('CreateExpense')} />}>
+      {data && data.length === 0 && <Notice mood="calm" title="No expenses yet" />}
+      {data && data.length > 0 && (
+        <>
+          <Amount tint="yellow" size={34} label="Waiting for approval" value={`LKR ${formatAmount(waiting)}`} />
+          <View style={{ marginTop: 8 }}>
+            {data.map((e, i) => (
+              <Row key={e.id} title={e.description || title(e.category)} last={i === data.length - 1}
+                sub={`${title(e.category)} · ${formatDate(e.date)} · ${title(e.status)}`}
+                danger={e.status === 'REJECTED'} right={formatAmount(e.amount)} />
+            ))}
           </View>
-        )}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchExpenses(); }} />}
-        ListEmptyComponent={loading ? null : <EmptyState title="No expenses logged" subtitle="Tap + to add one" />}
-        contentContainerStyle={data.length === 0 ? { flex: 1, paddingBottom: insets.bottom + 16 } : { paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 16 }}
-      />
-
-      <Touchable style={[styles.fab, { bottom: insets.bottom + 16 }]} onPress={() => navigation.navigate('CreateExpense')}>
-        <Text style={styles.fabText}>+</Text>
-      </Touchable>
-    </View>
+        </>
+      )}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  filterRow: {
-    flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 16,
-  },
-  filterTab: { position: 'relative', paddingBottom: 4 },
-  filterTabActive: {},
-  filterText: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 11, color: colors.textTertiary, textTransform: 'uppercase' },
-  filterTextActive: { color: colors.textPrimary },
-  filterUnderline: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, backgroundColor: colors.primary, borderRadius: 2 },
-  item: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.elevated,
-    padding: 14, borderRadius: 10, marginBottom: 12, boxShadow: '0px 2px 12px rgba(0,0,0,0.08)',
-  },
-  itemContent: { flex: 1 },
-  description: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 16, color: colors.textPrimary },
-  meta: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 11, color: colors.textTertiary, marginTop: 2, textTransform: 'uppercase' },
-  itemRight: { alignItems: 'flex-end', gap: 4 },
-  amount: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 15, color: colors.textPrimary },
-  fab: {
-    position: 'absolute', right: 24,
-    width: 56, height: 56, borderRadius: 14, backgroundColor: colors.primary,
-    justifyContent: 'center', alignItems: 'center',
-    elevation: 6, shadowColor: colors.shadow, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 3 },
-  },
-  fabText: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 28, color: colors.textOnPrimary, marginTop: -2 },
-});

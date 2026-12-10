@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Touchable from './Touchable';
-import { colors } from '../theme';
+import { colors, radius } from '../theme';
 
 interface Props extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -48,19 +48,18 @@ export default function TextField({ label, error, password, onRevealChange, cont
 }
 
 export const fieldLabel = {
-  fontFamily: 'IBMPlexMono_500Medium', fontSize: 11, color: colors.textTertiary,
-  textTransform: 'uppercase' as const, marginTop: 14, marginBottom: 6,
+  fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textTertiary, marginTop: 16, marginBottom: 6,
 };
 
 const styles = StyleSheet.create({
   label: fieldLabel,
-  box: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 10, backgroundColor: colors.surface },
-  tall: { minHeight: 88, alignItems: 'stretch' },
+  box: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: radius, backgroundColor: colors.surface },
+  tall: { minHeight: 96, alignItems: 'stretch' },
   boxError: { borderWidth: 1, borderColor: colors.danger },
   input: {
-    flex: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15,
+    flex: 1, paddingHorizontal: 18, paddingVertical: 14, fontSize: 15,
     fontFamily: 'IBMPlexSans_400Regular', color: colors.textPrimary,
   },
-  eye: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   error: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 12, color: colors.danger, marginTop: 4 },
 });

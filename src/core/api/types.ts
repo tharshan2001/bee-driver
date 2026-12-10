@@ -36,6 +36,8 @@ export interface DriverDelivery {
   photoUrl?: string;
   signatureUrl?: string;
   driverNotes?: string;
+  deliveredAt?: string;
+  deliveryFailureReason?: string;
   /** What the office wrote for whoever delivers this order. */
   deliveryNotes?: string;
 }

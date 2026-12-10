@@ -58,3 +58,8 @@ export function formatMoney(amount: number): string {
   const [whole, cents] = Math.abs(amount).toFixed(2).split('.');
   return `${amount < 0 ? '-' : ''}LKR ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${cents}`;
 }
+
+/** 4500 → "4,500"; cents only when there are some. */
+export function formatAmount(amount: number): string {
+  return formatMoney(amount).replace('LKR ', '').replace(/\.00$/, '');
+}

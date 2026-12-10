@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (__DEV__) console.log('[Auth] Login response:', JSON.stringify(response.data));
     const data = response.data?.data as LoginResponse;
     if (!data) throw new Error('Login failed: no data in response');
-    if (!data.driverId) throw new Error('This app is for drivers. Sign in with a driver account.');
+    if (!data.driverId) throw new Error("This account can't use eBee Go.");
 
     await saveTokens(data.token, data.refreshToken);
     await saveDriverId(data.driverId);

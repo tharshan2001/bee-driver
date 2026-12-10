@@ -4,13 +4,13 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme';
+import { colors, radius } from '../theme';
 
 const KNOB = 48;
 const PAD = 4;
 
 /**
- * For steps that can't be undone: the driver slides the knob to the end, so a stray tap or a
+ * For steps that can't be undone: the person slides the knob to the end, so a stray tap or a
  * pocket does nothing. Screen readers get a normal button ("activate").
  */
 export default function SwipeToConfirm({ label, color, onConfirm }: {
@@ -62,7 +62,7 @@ export default function SwipeToConfirm({ label, color, onConfirm }: {
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={confirm}
     >
-      <Animated.Text style={[styles.label, text]}>Slide to {label.charAt(0).toLowerCase() + label.slice(1)}</Animated.Text>
+      <Animated.Text style={[styles.label, text]}>{label}</Animated.Text>
       <GestureDetector gesture={pan}>
         <Animated.View style={[styles.knob, knob]}>
           {busy ? <ActivityIndicator color={colors.textPrimary} /> : <Ionicons name="chevron-forward" size={24} color={colors.textPrimary} />}
@@ -73,10 +73,10 @@ export default function SwipeToConfirm({ label, color, onConfirm }: {
 }
 
 const styles = StyleSheet.create({
-  track: { height: KNOB + PAD * 2, borderRadius: 14, justifyContent: 'center' },
+  track: { height: KNOB + PAD * 2, borderRadius: radius + 8, justifyContent: 'center' },
   label: { textAlign: 'center', paddingLeft: KNOB, fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.textOnPrimary },
   knob: {
-    position: 'absolute', left: PAD, width: KNOB, height: KNOB, borderRadius: 11,
+    position: 'absolute', left: PAD, width: KNOB, height: KNOB, borderRadius: KNOB / 2,
     backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
   },
 });

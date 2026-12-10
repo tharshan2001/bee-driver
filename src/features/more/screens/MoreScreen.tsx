@@ -1,36 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Alert, Image } from 'react-native';
-import Touchable from '../../../shared/components/Touchable';
-import { haptics } from '../../../shared/haptics';
+import React, { useCallback, useState } from 'react';
+import { Alert, Image, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import api from '../../../core/api/client';
 import type { DriverProfile } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
+import Screen from '../../../shared/components/Screen';
+import Touchable from '../../../shared/components/Touchable';
+import { Avatar, Card, Muted, Row, Title } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/context/ToastContext';
-import { colors } from '../../../shared/theme';
+import { haptics } from '../../../shared/haptics';
+import { colors, fonts } from '../../../shared/theme';
 
 export default function MoreScreen() {
   const navigation = useNavigation<RootStackNav>();
-  const insets = useSafeAreaInsets();
   const toast = useToast();
   const { availability, setAvailability, logout } = useAuth();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
 
-  useEffect(() => {
-    api.get('/driver/profile').then((res) => {
-      if (res.data?.success && res.data?.data) {
-        setProfile(res.data.data as DriverProfile);
-      }
-    }).catch(() => {});
-  }, []);
+  useFocusEffect(useCallback(() => {
+    api.get('/driver/profile').then((res) => { if (res.data?.data) setProfile(res.data.data); }).catch(() => {});
+  }, []));
 
-  function toggleAvailability(value: boolean) {
+  function toggle(value: boolean) {
     Alert.alert(
-      'Change Status',
-      value ? 'Go online and start receiving deliveries?' : 'Go offline and stop receiving deliveries?',
+      value ? 'Go online?' : 'Go offline?',
+      value ? 'The office can send you trips.' : 'The office will not send you trips.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -39,10 +35,9 @@ export default function MoreScreen() {
             try {
               await setAvailability(value);
               haptics.confirm();
-              toast.show({ type: 'success', title: value ? 'You are now online' : 'You are now offline' });
             } catch {
               haptics.error();
-              toast.show({ type: 'error', title: 'Failed to change status' });
+              toast.show({ type: 'error', title: 'Could not change your status' });
             }
           },
         },
@@ -50,158 +45,51 @@ export default function MoreScreen() {
     );
   }
 
-  function handleLogout() {
-    Alert.alert('Logout', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', style: 'destructive', onPress: logout },
-    ]);
-  }
+  const confirmLogout = () => Alert.alert('Log out?', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Log out', style: 'destructive', onPress: logout },
+  ]);
 
-  const initials = profile
-    ? `${profile.firstName[0]}${profile.lastName[0]}`
-    : '??';
+  const initials = profile ? `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}` : '';
+  const chevron = <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />;
+  const icon = (name: keyof typeof Ionicons.glyphMap) => <Ionicons name={name} size={22} color={colors.textPrimary} />;
 
   return (
-    <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.headerTitle}>Profile</Text>
+    <Screen tab>
+      <Touchable style={styles.who} onPress={() => navigation.navigate('EditProfile')} accessibilityRole="button" accessibilityLabel="Edit profile">
+        {profile?.photoUrl
+          ? <Image source={{ uri: profile.photoUrl }} style={styles.photo} />
+          : <Avatar initials={initials} />}
+        <View style={{ flex: 1 }}>
+          <Title size={24}>{profile ? `${profile.firstName} ${profile.lastName}` : ' '}</Title>
+          <Muted>Edit profile</Muted>
+        </View>
+        {chevron}
+      </Touchable>
+
+      <Card style={styles.online}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.onlineTitle}>{availability ? 'Online' : 'Offline'}</Text>
+          <Muted style={{ fontSize: 13 }}>{availability ? 'Receiving trips' : 'Not receiving trips'}</Muted>
+        </View>
+        <Switch value={availability} onValueChange={toggle} accessibilityLabel="Online"
+          trackColor={{ false: colors.separator, true: colors.primary }} thumbColor={colors.background} />
+      </Card>
+
+      <View style={{ marginTop: 10 }}>
+        <Row left={icon('receipt-outline')} title="Expenses" onPress={() => navigation.navigate('Expenses')} />
+        <Row left={icon('bar-chart-outline')} title="My stats" onPress={() => navigation.navigate('Stats')} />
+        <Row left={icon('location-outline')} title="My location" onPress={() => navigation.navigate('LiveLocation')} />
+        <Row left={icon('key-outline')} title="Change password" onPress={() => navigation.navigate('ChangePassword')} />
+        <Row left={<Ionicons name="log-out-outline" size={22} color={colors.danger} />} title="Log out" danger last onPress={confirmLogout} />
       </View>
-
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Profile Header */}
-        <View style={styles.profileHeader}>
-          <View style={styles.avatar}>
-            {profile?.photoUrl ? (
-              <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
-            ) : (
-              <Text style={styles.avatarText}>{initials}</Text>
-            )}
-          </View>
-          <Text style={styles.profileName}>
-            {profile ? `${profile.firstName} ${profile.lastName}` : 'Driver'}
-          </Text>
-          <Text style={styles.profileEmail}>{profile?.email || ''}</Text>
-          <Touchable onPress={() => navigation.navigate('EditProfile')} style={styles.editLink} accessibilityRole="button">
-            <Text style={styles.editLinkText}>Edit profile</Text>
-          </Touchable>
-
-          <View style={styles.statusRow}>
-            <View style={styles.statusLeft}>
-              <View style={[styles.statusDot, { backgroundColor: availability ? colors.success : colors.danger }]} />
-              <Text style={[styles.statusText, { color: availability ? colors.success : colors.danger }]}>
-                {availability ? 'ONLINE' : 'OFFLINE'}
-              </Text>
-            </View>
-            <Switch
-              value={availability}
-              onValueChange={toggleAvailability}
-              trackColor={{ false: colors.separator, true: colors.primary }}
-              thumbColor={colors.background}
-            />
-          </View>
-        </View>
-
-        {/* Menu Rows */}
-        <View style={styles.menuSection}>
-          <MenuRow
-            icon="receipt-outline"
-            label="Expenses"
-            onPress={() => navigation.navigate('Expenses')}
-          />
-          <MenuRow
-            icon="bar-chart-outline"
-            label="Statistics"
-            onPress={() => navigation.navigate('Stats')}
-          />
-          <MenuRow
-            icon="key-outline"
-            label="Change Password"
-            onPress={() => navigation.navigate('ChangePassword')}
-          />
-        </View>
-
-        {/* Logout */}
-        <Touchable style={styles.logoutRow} onPress={handleLogout}>
-          <Text style={styles.logoutText}>Log Out</Text>
-        </Touchable>
-      </ScrollView>
-    </View>
-  );
-}
-
-function MenuRow({ icon, label, onPress }: {
-  icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void;
-}) {
-  return (
-    <Touchable style={styles.menuRow} onPress={onPress}>
-      <Ionicons name={icon} size={18} color={colors.textSecondary} style={{ marginRight: 14 }} />
-      <Text style={styles.menuLabel}>{label}</Text>
-      <Text style={styles.menuArrow}>›</Text>
-    </Touchable>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: { paddingHorizontal: 20, paddingBottom: 8 },
-  headerTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: colors.textPrimary,
-  },
-  profileHeader: {
-    alignItems: 'center', paddingVertical: 24, paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  avatar: {
-    width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primaryTint,
-    justifyContent: 'center', alignItems: 'center', marginBottom: 12, overflow: 'hidden',
-  },
-  avatarImage: { width: 72, height: 72, borderRadius: 36 },
-  avatarText: {
-    fontFamily: 'SpaceGrotesk_700Bold', fontSize: 24, color: colors.primaryText,
-  },
-  profileName: {
-    fontFamily: 'SpaceGrotesk_700Bold', fontSize: 18, color: colors.textPrimary,
-  },
-  editLink: { paddingVertical: 8, paddingHorizontal: 12 },
-  editLinkText: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 13, color: colors.primaryText },
-  profileEmail: {
-    fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textTertiary,
-    marginTop: 2,
-  },
-  statusRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    width: '100%', marginTop: 16, backgroundColor: colors.elevated,
-    paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, boxShadow: '0px 2px 12px rgba(0,0,0,0.08)',
-  },
-  statusLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: {
-    fontFamily: 'IBMPlexMono_500Medium', fontSize: 13, textTransform: 'uppercase',
-  },
-  menuSection: {
-    marginHorizontal: 16, backgroundColor: colors.surface, borderRadius: 10,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16,
-    paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.separator,
-  },
-  menuLabel: {
-    flex: 1, fontFamily: 'IBMPlexSans_400Regular', fontSize: 15, color: colors.textPrimary,
-  },
-  menuArrow: {
-    fontFamily: 'IBMPlexMono_500Medium', fontSize: 18, color: colors.textTertiary,
-  },
-  logoutRow: {
-    marginTop: 24, marginHorizontal: 16, alignItems: 'center',
-    paddingVertical: 14, backgroundColor: colors.surface, borderRadius: 10,
-  },
-  logoutText: {
-    fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.danger,
-  },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 4 },
+  photo: { width: 72, height: 72, borderRadius: 36 },
+  online: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  onlineTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.textPrimary },
 });

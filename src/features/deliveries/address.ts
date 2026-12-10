@@ -1,21 +1,31 @@
 /**
- * Splits the server's one-line address into a street line and a town line, dropping only exact
- * repeats (the district often repeats the city) and the country. Nothing else is removed.
+ * The server sends one line: "street, line2, city, postcode, district, country". Splits it into the
+ * street and the area (the city), which is how a round of deliveries is thought about.
  */
-export function addressLines(address: string): { street: string; town: string } {
+export function splitAddress(address = '', district?: string): { street: string; area: string } {
+  const raw = address.split(',').map((p) => p.trim()).filter((p) => p && p.toLowerCase() !== 'sri lanka');
+  const postcodeAt = raw.findIndex((p) => /^\d{5}$/.test(p));
   const seen = new Set<string>();
-  const parts = address.split(',').map((p) => p.trim()).filter((p) => {
+  const parts = raw.filter((p) => {
     const key = p.toLowerCase();
-    if (!p || key === 'sri lanka' || seen.has(key)) return false;
+    if (/^\d{5}$/.test(p) || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-  if (parts.length < 2) return { street: parts[0] ?? address, town: '' };
+  if (parts.length === 0) return { street: address, area: district ?? '' };
 
-  const postcodeAt = parts.findIndex((p) => /^\d{5}$/.test(p));
-  const postcode = postcodeAt >= 0 ? parts.splice(postcodeAt, 1)[0] : '';
-  const town = parts.length > 1 ? parts.pop()! : '';
-  return { street: parts.join(', '), town: [town, postcode].filter(Boolean).join(' ') };
+  // The city is what sits before the postcode, or before the district when there is no postcode.
+  let area = postcodeAt > 0 ? raw[postcodeAt - 1] : '';
+  // The city and district often share a name ("..., Kandy, Kandy"): that name is the area.
+  if (!area && district && raw.filter((p) => p.toLowerCase() === district.toLowerCase()).length > 1) area = district;
+  if (!area) {
+    const last = parts[parts.length - 1];
+    const lastIsDistrict = !!district && last.toLowerCase() === district.toLowerCase();
+    area = lastIsDistrict && parts.length > 2 ? parts[parts.length - 2] : last;
+  }
+  const at = parts.findIndex((p) => p.toLowerCase() === area.toLowerCase());
+  const street = at > 0 ? parts.slice(0, at).join(', ') : parts[0];
+  return { street, area };
 }
 
 /** 0772781324 → 077 278 1324; anything else is shown as stored. */

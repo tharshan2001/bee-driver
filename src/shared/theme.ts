@@ -22,7 +22,7 @@ export const colors = {
 
   /* Text */
   textPrimary: '#1D1D1F',
-  textSecondary: '#5F5F66',
+  textSecondary: '#6E6E73',
   textTertiary: '#6E6E73',
   textOnPrimary: '#1D1D1F', // white on the yellow is unreadable outdoors
 
@@ -43,4 +43,15 @@ export const colors = {
   paper: '#F5F5F7',
   border: '#E5E5EA',
   textMuted: '#6E6E73',
+};
+
+/** One corner radius for cards, buttons and fields. */
+export const radius = 20;
+/** Side padding of every screen. */
+export const gutter = 24;
+
+export const fonts = {
+  title: 'SpaceGrotesk_700Bold',
+  body: 'IBMPlexSans_400Regular',
+  medium: 'IBMPlexSans_500Medium',
 };

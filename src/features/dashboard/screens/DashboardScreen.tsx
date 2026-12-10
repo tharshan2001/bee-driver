@@ -1,167 +1,206 @@
-import React, { useCallback, useEffect } from 'react';
-import { View, Text, RefreshControl, StyleSheet, ScrollView } from 'react-native';
-import Touchable from '../../../shared/components/Touchable';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import api from '../../../core/api/client';
-import type { DriverDashboard, DeliverySummary } from '../../../core/api/types';
-import type { RootStackNav } from '../../../navigation/types';
-import Badge from '../../../shared/components/StatusBadge';
-import SectionHeader from '../../../shared/components/SectionHeader';
+import React, { useCallback, useState } from 'react';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import Screen from '../../../shared/components/Screen';
+import Button from '../../../shared/components/Button';
+import Mascot, { Mood } from '../../../shared/components/Mascot';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
-import WelcomeBanner from '../components/WelcomeBanner';
-import { timeAgo } from '../../../core/utils/helpers';
-import { colors } from '../../../shared/theme';
+import LoadingScreen from '../../../shared/components/LoadingScreen';
+import { Card, Muted, Row, Segments, Tiles, Title } from '../../../shared/components/ui';
+import { useTrip } from '../../trips/TripContext';
+import { byArea, owedBy, plural, summarise } from '../../trips/summary';
+import { splitAddress } from '../../deliveries/address';
+import { formatAmount } from '../../../core/utils/helpers';
+import { colors, fonts } from '../../../shared/theme';
+import type { RootStackNav } from '../../../navigation/types';
 
-type Nav = RootStackNav;
-
+/** Home only shows where the day stands. Nothing here changes anything. */
 export default function DashboardScreen() {
-  const navigation = useNavigation<Nav>();
-  const insets = useSafeAreaInsets();
-  const [dashboard, setDashboard] = React.useState<DriverDashboard | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [refreshing, setRefreshing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const navigation = useNavigation<RootStackNav>();
+  const { trip, deliveries, loading, error, name, lastTrip, refresh } = useTrip();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const fetchDashboard = useCallback(async () => {
-    setError(null);
-    try {
-      const res = await api.get('/driver/dashboard');
-      if (res.data?.success && res.data?.data) {
-        setDashboard(res.data.data);
-      } else {
-        setError('Invalid response from server');
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load dashboard');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
-  useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
-
-  const onRefresh = useCallback(() => {
+  async function pull() {
     setRefreshing(true);
-    fetchDashboard();
-  }, [fetchDashboard]);
+    await refresh();
+    setRefreshing(false);
+  }
 
-  const recentDeliveries = dashboard?.recentDeliveries?.slice(0, 5) ?? [];
+  if (loading) return <LoadingScreen />;
+  if (error && !trip) return <ErrorScreen message={error} onRetry={refresh} />;
 
-  const renderRecentItem = useCallback(({ item }: { item: DeliverySummary }) => (
-    <Touchable
-      key={item.orderId}
-      onPress={() => navigation.navigate('DeliveryDetail', { orderId: item.orderId })}
-      style={styles.recentRow}
-    >
-      <View style={styles.recentLeft}>
-        <Text style={styles.recentOrderId}>{item.orderNumber}</Text>
-        <Text style={styles.recentCustomer}>{item.customerName}</Text>
-      </View>
-      <View style={styles.recentRight}>
-        <Badge status={item.status} compact />
-        <Text style={styles.recentTime}>{timeAgo(item.createdAt)}</Text>
-      </View>
-    </Touchable>
-  ), [navigation]);
+  const openTrip = () => navigation.navigate('Trip' as never);
+  const s = summarise(deliveries);
+  const way = s.onWay;
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <Text style={{ fontFamily: 'IBMPlexSans_400Regular', color: colors.textTertiary }}>Loading dashboard...</Text>
-      </View>
+  let footer: React.ReactNode = null;
+  let body: React.ReactNode;
+
+  if (!trip) {
+    body = (
+      <>
+        <Card tint="yellow" style={styles.emptyHero}>
+          <Mascot mood="calm" height={150} />
+          <Title style={{ marginTop: 14, textAlign: 'center' }}>No trip yet</Title>
+          <Muted style={{ textAlign: 'center' }}>The office will add your next one.</Muted>
+        </Card>
+        {lastTrip && (
+          <Section title={`Your last trip · ${lastTrip.name}`}>
+            <Line label="Delivered" value={`${lastTrip.delivered}`} />
+            <Line label="Failed" value={`${lastTrip.failed}`} />
+            {lastTrip.km != null && <Line label="Distance" value={`${lastTrip.km} km`} />}
+          </Section>
+        )}
+      </>
+    );
+  } else if (trip.status === 'PLANNED') {
+    const count = trip.orderCount || 0;
+    const owed = trip.outstandingAmount || 0;
+    footer = <Button title="View trip" onPress={openTrip} />;
+    body = (
+      <>
+        <Hero heading={'Your trip\nis ready'} mood="parcel" done={0} total={count || 1}
+          caption={count ? plural(count, 'delivery') : 'Start it from the Trip tab'} />
+        {(count > 0 || owed > 0) && (
+          <Tiles items={[
+            ...(owed > 0 ? [{ value: formatAmount(owed), label: 'LKR to collect' }] : []),
+            ...(count > 0 ? [{ value: `${count}`, label: count === 1 ? 'delivery' : 'deliveries' }] : []),
+          ]} />
+        )}
+        {!!trip.notes && (
+          <Card><Muted>From the office</Muted><Text style={styles.note}>{trip.notes}</Text></Card>
+        )}
+      </>
+    );
+  } else if (way) {
+    const { street, area } = splitAddress(way.customer.address, way.customer.district);
+    const open = () => navigation.navigate('DeliveryDetail', { orderId: way.orderId });
+    const after = byArea(s.left.filter((d) => d.orderId !== way.orderId));
+    footer = <Button title="Open delivery" onPress={open} />;
+    body = (
+      <>
+        <Card tint="yellow" onPress={open} style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={{ flex: 1 }}>
+              <Muted>On the way to</Muted>
+              <Title size={30} style={{ marginTop: 6 }}>{way.customer.name}</Title>
+            </View>
+            <Mascot mood="parcel" height={122} />
+          </View>
+          <Text style={styles.address}>{street}</Text>
+          <Muted>{area}</Muted>
+          <View style={styles.divider} />
+          <View style={styles.split}>
+            <Muted>{owedBy(way) > 0 ? 'Collect cash' : 'Already paid'}</Muted>
+            {owedBy(way) > 0 && <Text style={styles.cash}>LKR {formatAmount(owedBy(way))}</Text>}
+          </View>
+        </Card>
+        <Tiles items={[
+          { value: `${s.left.length - 1}`, label: 'more after this' },
+          { value: `${s.done} of ${s.total}`, label: 'done' },
+        ]} />
+        {after.length > 0 && <Areas title="After this" groups={after} />}
+      </>
+    );
+  } else if (s.total > 0 && s.left.length === 0) {
+    const spent = (trip.expenses ?? []).reduce((sum, e) => sum + (e.amount || 0), 0);
+    footer = <Button title="View trip" onPress={openTrip} />;
+    body = (
+      <>
+        <Hero heading={'All\ndone'} mood="wave" done={s.done} total={s.total} caption={`${s.done} of ${s.total} done`} />
+        <Tiles items={[
+          { value: `${s.delivered.length}`, label: 'delivered' },
+          { value: `${s.failed.length}`, label: 'failed' },
+        ]} />
+        <Section title="Before you finish">
+          <Line label="Trip expenses" value={spent > 0 ? `LKR ${formatAmount(spent)}` : 'None added'} />
+          <Line label="Distance" value="Add when finishing" />
+        </Section>
+      </>
+    );
+  } else {
+    footer = <Button title="Choose a delivery" onPress={openTrip} />;
+    body = (
+      <>
+        <Hero heading={`${s.left.length} to\ndeliver`} mood="wave" done={s.done} total={s.total} caption={`${s.done} of ${s.total} done`} />
+        <Tiles items={[
+          { value: formatAmount(s.toCollect), label: 'LKR to collect' },
+          { value: `${s.delivered.length} · ${s.failed.length}`, label: 'delivered · failed' },
+        ]} />
+        <Areas title="Left by area" groups={byArea(s.left)} />
+      </>
     );
   }
 
-  if (error) {
-    return <ErrorScreen message={error} onRetry={() => { setLoading(true); fetchDashboard(); }} />;
-  }
-
   return (
-    <View style={[styles.outer, { paddingTop: insets.top }]}>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Dashboard</Text>
-          <View style={styles.headerRight}>
-            <Touchable onPress={() => navigation.navigate('Alerts')}>
-              <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
-            </Touchable>
-            <Touchable onPress={() => navigation.navigate('Profile')}>
-              <Ionicons name="person-outline" size={22} color={colors.textPrimary} />
-            </Touchable>
-          </View>
-        </View>
+    <Screen tab footer={footer} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} />}>
+      <View style={styles.header}>
+        <Muted>{name ? `Hi, ${name}` : 'Hi'}</Muted>
+        <Title size={26}>{trip?.name ?? 'Today'}</Title>
+      </View>
+      {body}
+    </Screen>
+  );
+}
 
-        <WelcomeBanner name={dashboard?.driverName?.split(' ')[0] || 'Driver'} />
+function Hero({ heading, caption, mood, done, total }: {
+  heading: string; caption: string; mood: Mood; done: number; total: number;
+}) {
+  return (
+    <Card tint="yellow" style={styles.hero}>
+      <View style={styles.heroTop}>
+        <Title size={34} style={{ flex: 1, marginTop: 14 }}>{heading}</Title>
+        <Mascot mood={mood} height={122} />
+      </View>
+      <View style={{ marginTop: 12, marginBottom: 10 }}><Segments done={done} total={total} /></View>
+      <Muted style={{ fontSize: 13 }}>{caption}</Muted>
+    </Card>
+  );
+}
 
-        <SectionHeader title="Quick actions" />
-
-        <View style={styles.actionsRow}>
-          <Touchable onPress={() => navigation.navigate('LiveLocation')} style={styles.actionCard}>
-            <Ionicons name="location-outline" size={24} color={colors.primaryText} style={{ marginBottom: 8 }} />
-            <Text style={styles.actionLabel}>LOCATION</Text>
-          </Touchable>
-          <Touchable onPress={() => navigation.navigate('MainTabs', { screen: 'Deliveries' } as any)} style={styles.actionCard}>
-            <Ionicons name="cube-outline" size={24} color={colors.textSecondary} style={{ marginBottom: 8 }} />
-            <Text style={styles.actionLabel}>DELIVERIES</Text>
-          </Touchable>
-          <Touchable onPress={() => navigation.navigate('CreateExpense')} style={styles.actionCard}>
-            <Ionicons name="receipt-outline" size={24} color={colors.warning} style={{ marginBottom: 8 }} />
-            <Text style={styles.actionLabel}>EXPENSE</Text>
-          </Touchable>
-          <Touchable onPress={() => navigation.navigate('Stats')} style={styles.actionCard}>
-            <Ionicons name="bar-chart-outline" size={24} color={colors.success} style={{ marginBottom: 8 }} />
-            <Text style={styles.actionLabel}>STATS</Text>
-          </Touchable>
-        </View>
-
-        {recentDeliveries.length > 0 && (
-          <View>
-            <SectionHeader title="Recent" actionLabel="View all" onAction={() => navigation.navigate('MainTabs', { screen: 'Deliveries' } as any)} />
-            {recentDeliveries.map((item) => renderRecentItem({ item }))}
-          </View>
-        )}
-      </ScrollView>
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Muted>{title}</Muted>
+      {children}
     </View>
   );
 }
 
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.line}>
+      <Text style={styles.lineLabel}>{label}</Text>
+      <Text style={styles.lineValue}>{value}</Text>
+    </View>
+  );
+}
+
+function Areas({ title, groups }: { title: string; groups: ReturnType<typeof byArea> }) {
+  const shown = groups.slice(0, 4);
+  const more = groups.length - shown.length;
+  return (
+    <Section title={title}>
+      {shown.map(([area, list]) => <Line key={area} label={area} value={`${list.length}`} />)}
+      {more > 0 && <Muted style={{ fontSize: 13, marginTop: 6 }}>{plural(more, 'more area')}</Muted>}
+    </Section>
+  );
+}
+
 const styles = StyleSheet.create({
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
-  outer: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingTop: 12, paddingBottom: 4,
-  },
-  headerTitle: {
-    fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: colors.textPrimary,
-  },
-  headerRight: { flexDirection: 'row', gap: 16 },
-  actionsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  actionCard: {
-    flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, backgroundColor: colors.surface,
-    borderRadius: 10,
-  },
-  actionLabel: {
-    fontFamily: 'IBMPlexMono_500Medium', fontSize: 10, color: colors.textPrimary,
-    textTransform: 'uppercase',
-  },
-  content: { paddingHorizontal: 16, paddingBottom: 24 },
-  recentRow: {
-    flexDirection: 'row', alignItems: 'center', paddingVertical: 12,
-    borderBottomWidth: 1, borderBottomColor: colors.separator,
-  },
-  recentLeft: { flex: 1 },
-  recentOrderId: {
-    fontFamily: 'IBMPlexMono_500Medium', fontSize: 13, color: colors.textTertiary,
-  },
-  recentCustomer: {
-    fontFamily: 'IBMPlexSans_400Regular', fontSize: 14, color: colors.textPrimary, marginTop: 2,
-  },
-  recentRight: { alignItems: 'flex-end', gap: 4 },
-  recentTime: {
-    fontFamily: 'IBMPlexMono_500Medium', fontSize: 11, color: colors.textTertiary,
-  },
+  header: { marginBottom: 6 },
+  hero: { marginTop: 8 },
+  emptyHero: { alignItems: 'center', paddingVertical: 34, marginTop: 8 },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  note: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, marginTop: 2 },
+  address: { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary, marginTop: 10 },
+  divider: { height: 1, backgroundColor: colors.background, marginVertical: 14 },
+  split: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  cash: { fontFamily: fonts.title, fontSize: 22, color: colors.textPrimary },
+  section: { marginTop: 18, paddingHorizontal: 4 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.separator },
+  lineLabel: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
+  lineValue: { fontFamily: fonts.title, fontSize: 16, color: colors.textPrimary },
 });

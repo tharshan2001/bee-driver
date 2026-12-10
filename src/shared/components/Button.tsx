@@ -1,30 +1,42 @@
 import React from 'react';
-import { ActivityIndicator, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Touchable from './Touchable';
-import { colors } from '../theme';
+import { colors, fonts, radius } from '../theme';
 
 interface Props {
   title: string;
   onPress: () => void;
   loading?: boolean;
+  disabled?: boolean;
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** quiet: grey, for a second choice. danger: red, for reporting a failure. */
+  variant?: 'primary' | 'quiet' | 'danger';
   style?: StyleProp<ViewStyle>;
 }
 
-/** The yellow call to action. */
-export default function Button({ title, onPress, loading, style }: Props) {
+/** The app's one button. */
+export default function Button({ title, onPress, loading, disabled, icon, variant = 'primary', style }: Props) {
+  const ink = variant === 'danger' ? '#FFFFFF' : colors.textPrimary;
   return (
-    <Touchable style={[styles.button, loading && styles.busy, style]} onPress={onPress} disabled={loading}
-      accessibilityRole="button">
-      {loading ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.text}>{title}</Text>}
+    <Touchable style={[styles.button, styles[variant], (loading || disabled) && styles.busy, style]}
+      onPress={onPress} disabled={loading || disabled} accessibilityRole="button" accessibilityLabel={title}>
+      {loading ? <ActivityIndicator color={ink} /> : (
+        <View style={styles.row}>
+          {icon && <Ionicons name={icon} size={20} color={ink} />}
+          <Text style={[styles.text, { color: ink }]}>{title}</Text>
+        </View>
+      )}
     </Touchable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    minHeight: 48, borderRadius: 10, backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, marginTop: 24,
-  },
+  button: { minHeight: 56, borderRadius: radius, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  primary: { backgroundColor: colors.primary },
+  quiet: { backgroundColor: colors.surface },
+  danger: { backgroundColor: colors.danger },
   busy: { opacity: 0.6 },
-  text: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, letterSpacing: 0.5, color: colors.textOnPrimary },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  text: { fontFamily: fonts.medium, fontSize: 16 },
 });

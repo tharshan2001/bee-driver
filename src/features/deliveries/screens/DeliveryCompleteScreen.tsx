@@ -1,320 +1,162 @@
 import React, { useRef, useState } from 'react';
-import {
-  View, Text, ScrollView, StyleSheet, Alert, Image, TextInput,
-} from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import SuccessOverlay from '../../../shared/components/SuccessOverlay';
-import { haptics } from '../../../shared/haptics';
-import Touchable from '../../../shared/components/Touchable';
-import { Ionicons } from '@expo/vector-icons';
-import { useRoute, useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { RouteProp } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import SignatureView, { type SignatureViewRef } from 'react-native-signature-canvas';
+import SignatureScreen, { type SignatureViewRef } from 'react-native-signature-canvas';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import api from '../../../core/api/client';
-import Card from '../../../shared/components/Card';
-import type { RootStackParamList } from '../../../navigation/types';
+import type { DriverDelivery } from '../../../core/api/types';
+import type { RootStackNav, RootStackParamList } from '../../../navigation/types';
+import Screen from '../../../shared/components/Screen';
+import Button from '../../../shared/components/Button';
+import Touchable from '../../../shared/components/Touchable';
+import TextField from '../../../shared/components/TextField';
+import SuccessOverlay from '../../../shared/components/SuccessOverlay';
+import LoadingScreen from '../../../shared/components/LoadingScreen';
+import { Card, Link, Muted, Notice, Title } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/context/ToastContext';
-import { colors } from '../../../shared/theme';
+import { haptics } from '../../../shared/haptics';
+import { formatAmount } from '../../../core/utils/helpers';
+import { colors, fonts, radius } from '../../../shared/theme';
+import { useTrip } from '../../trips/TripContext';
+import { owedBy, plural, statusOf, summarise } from '../../trips/summary';
 
-type CompleteRoute = RouteProp<RootStackParamList, 'DeliveryComplete'>;
-type Nav = NativeStackNavigationProp<RootStackParamList>;
-
-const steps = [
-  { title: 'Delivery Photo', subtitle: 'Required: a photo of the delivered items', icon: 'camera-outline' as const },
-  { title: 'Customer Signature', subtitle: 'Required: ask the customer to sign', icon: 'create-outline' as const },
-  { title: 'Driver Notes', subtitle: 'Optional notes about the delivery', icon: 'document-text-outline' as const },
-  { title: 'Review & Submit', subtitle: 'Confirm and submit', icon: 'checkmark-circle-outline' as const },
-];
-
+/** Proof of delivery: a photo, then a signature. */
 export default function DeliveryCompleteScreen() {
-  const insets = useSafeAreaInsets();
-  const route = useRoute<CompleteRoute>();
-  const navigation = useNavigation<Nav>();
+  const { orderId } = useRoute<RouteProp<RootStackParamList, 'DeliveryComplete'>>().params;
+  const navigation = useNavigation<RootStackNav>();
   const toast = useToast();
-  const { orderId } = route.params;
-
-  const [step, setStep] = useState(0);
+  const { deliveries, refresh } = useTrip();
+  const [delivery, setDelivery] = useState<DriverDelivery | null>(null);
+  const [loading, setLoading] = useState(true);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [signature, setSignature] = useState<string | null>(null);
-  const [signatureBase64, setSignatureBase64] = useState<string | null>(null);
-  const [notes, setNotes] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
-  const signaturePad = useRef<SignatureViewRef>(null);
+  const [signing, setSigning] = useState(false);
+  const [note, setNote] = useState('');
+  const [addingNote, setAddingNote] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [left, setLeft] = useState<number | null>(null);
+  const pad = useRef<SignatureViewRef>(null);
 
-  async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
-  }
+  useFocusEffect(React.useCallback(() => {
+    api.get(`/driver/deliveries/${orderId}`)
+      .then((res) => setDelivery(res.data?.data ?? null))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [orderId]));
 
-  async function takePhoto() {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      toast.show({ type: 'error', title: 'Camera permission is required' });
-      return;
+  async function capture(from: 'camera' | 'gallery') {
+    if (from === 'camera') {
+      const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+      if (!granted) return toast.show({ type: 'error', title: 'Allow the camera to take the photo' });
     }
-    const result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
-  }
-
-  function handlePhotoPick() {
-    Alert.alert('Add Photo', '', [
-      { text: 'Take Photo', onPress: takePhoto },
-      { text: 'Choose from Gallery', onPress: pickPhoto },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  }
-
-  // The pad hides its own buttons, so Next asks it for the drawing; it answers here.
-  function handleSignature(sig: string) {
-    setSignatureBase64(sig);
-    setSignature('captured');
-    moveTo(2);
-  }
-
-  function moveTo(next: number) {
-    setStep(next);
-  }
-
-  function handleSignatureClear() {
-    setSignature(null);
-    setSignatureBase64(null);
-  }
-
-  async function handleSubmit() {
-    if (!photo || !signatureBase64) {
-      haptics.error();
-      toast.show({ type: 'error', title: !photo ? 'Add a delivery photo' : 'Add the customer signature' });
-      moveTo(!photo ? 0 : 1);
-      return;
+    const pick = from === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+    const result = await pick({ quality: 0.7 });
+    if (!result.canceled && result.assets[0]) {
+      setPhoto(result.assets[0].uri);
+      setSigning(true);
     }
-    setLoading(true);
+  }
+
+  async function submit(signature: string) {
+    setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append('photo', { uri: photo, type: 'image/jpeg', name: 'delivery_photo.jpg' } as any);
-      formData.append('signature', { uri: signatureBase64, type: 'image/png', name: 'signature.png' } as any);
-      if (notes.trim()) formData.append('driverNotes', notes.trim());
-
-      await api.post(`/driver/deliveries/${orderId}/complete`, formData, {
+      // The server only completes a delivery that is on the way.
+      if (delivery && statusOf(delivery) === 'PICKED_UP') {
+        await api.patch(`/driver/deliveries/${orderId}/status`, { status: 'IN_TRANSIT' });
+        setDelivery({ ...delivery, status: 'IN_TRANSIT' });
+      }
+      const form = new FormData();
+      form.append('photo', { uri: photo, type: 'image/jpeg', name: 'delivery_photo.jpg' } as any);
+      form.append('signature', { uri: signature, type: 'image/png', name: 'signature.png' } as any);
+      if (note.trim()) form.append('driverNotes', note.trim());
+      await api.post(`/driver/deliveries/${orderId}/complete`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-
       haptics.success();
-      setDone(true); // the overlay leaves the screen when it has been seen
+      setLeft(summarise(deliveries).left.filter((d) => d.orderId !== orderId).length);
+      refresh();
     } catch (err: any) {
       haptics.error();
-      toast.show({ type: 'error', title: err?.response?.data?.message || 'Submission failed' });
+      toast.show({ type: 'error', title: err?.response?.data?.message || 'Could not complete the delivery' });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
-  function goNext() {
-    if (step === 0 && !photo) {
-      haptics.error();
-      toast.show({ type: 'error', title: 'Add a delivery photo to continue' });
-      return;
-    }
-    if (step === 1 && !signature) {
-      signaturePad.current?.readSignature(); // answers through onOK or onEmpty
-      return;
-    }
-    if (step === 3) {
-      handleSubmit();
-    } else {
-      moveTo(step + 1);
-    }
-  }
+  if (loading) return <LoadingScreen />;
+  if (!delivery) return <Screen back="Photo"><Notice mood="calm" title="Delivery not found" /></Screen>;
 
-  function goBack() {
-    moveTo(step - 1);
-  }
+  const owed = owedBy(delivery);
 
-  function renderStep() {
-    switch (step) {
-      case 0:
-        return (
-          <Card padding={16} style={{ alignItems: 'center' }}>
-            {photo ? (
-              <View style={{ width: '100%' }}>
-                <Image source={{ uri: photo }} style={styles.previewImage} />
-                <Touchable onPress={() => setPhoto(null)}>
-                  <Text style={styles.removeText}>Remove Photo</Text>
-                </Touchable>
-              </View>
-            ) : (
-              <Touchable style={styles.uploadArea} onPress={handlePhotoPick}>
-                <Ionicons name="camera-outline" size={32} color={colors.primaryText} style={{ marginBottom: 8 }} />
-                <Text style={styles.uploadText}>Add photo</Text>
-              </Touchable>
-            )}
-          </Card>
-        );
-      case 1:
-        return (
-          <Card padding={16} style={{ minHeight: 280 }}>
-            {signature ? (
-              <View>
-                <Image
-                  source={{ uri: signatureBase64! }}
-                  style={styles.signaturePreview}
-                  resizeMode="contain"
-                />
-                <Touchable onPress={handleSignatureClear}>
-                  <Text style={styles.removeText}>Clear & redo</Text>
-                </Touchable>
-              </View>
-            ) : (
-              <View>
-              <SignatureView
-                ref={signaturePad}
-                onOK={handleSignature}
-                onEmpty={() => {
-                  haptics.error();
-                  toast.show({ type: 'error', title: 'Ask the customer to sign to continue' });
-                }}
-                descriptionText="Sign here"
-                clearText="Clear"
-                confirmText="Save"
-                autoClear={false}
-                backgroundColor={colors.surface}
-                webStyle={`.m-signature-pad--footer { display: none; } .m-signature-pad { border: none; }`}
-                style={styles.signaturePad}
-              />
-              <Touchable onPress={() => signaturePad.current?.clearSignature()}>
-                <Text style={styles.removeText}>Clear</Text>
-              </Touchable>
-              </View>
-            )}
-          </Card>
-        );
-      case 2:
-        return (
-          <Card padding={0} style={{ overflow: 'hidden' }}>
-            <TextInput
-              style={styles.notesInput}
-              placeholder="Add any notes about this delivery…"
-              placeholderTextColor={colors.textTertiary}
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-            />
-          </Card>
-        );
-      case 3:
-        return (
-          <Card padding={16} style={{ gap: 12 }}>
-            <ReviewRow icon="camera-outline" label="Photo" done={!!photo} />
-            <ReviewRow icon="create-outline" label="Signature" done={!!signature} />
-            <ReviewRow icon="document-text-outline" label="Notes" done={notes.trim().length > 0} detail={notes.trim() || undefined} />
-          </Card>
-        );
-    }
+  const done = (
+    <SuccessOverlay visible={left !== null} title="Delivered"
+      subtitle={left ? `${plural(left, 'delivery')} to go` : 'That was the last one'}
+      onDone={() => navigation.popTo('MainTabs', { screen: 'Trip' } as never)} />
+  );
+
+  if (!signing) {
+    return (
+      <Screen back="Photo" scroll={false}
+        footer={<Button title="Take photo" icon="camera" onPress={() => capture('camera')} />}>
+        <Muted>Photograph the items.</Muted>
+        <View style={styles.photoArea}>
+          {photo
+            ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} />
+            : <Ionicons name="camera" size={48} color={colors.textPrimary} />}
+        </View>
+        <Link title="Choose from gallery" onPress={() => capture('gallery')} />
+        {photo && <Link title="Use this photo" onPress={() => setSigning(true)} />}
+        {done}
+      </Screen>
+    );
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[{ padding: 16, paddingBottom: insets.bottom + 16 }, done && styles.finished]} scrollEnabled={step !== 1}>
-      <View style={styles.progressRow}>
-        {steps.map((_, idx) => (
-          <View
-            key={idx}
-            style={[
-              styles.progressDot,
-              idx < step ? styles.progressDotCompleted : idx === step ? styles.progressDotCurrent : styles.progressDotInactive,
-            ]}
-          />
-        ))}
-      </View>
-
-      <View style={styles.stepHeader}>
-        <Ionicons name={steps[step].icon} size={22} color={colors.primaryText} style={{ marginRight: 12 }} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.stepTitle}>{steps[step].title}</Text>
-          <Text style={styles.stepSubtitle}>{steps[step].subtitle}</Text>
-        </View>
-      </View>
-
-      {/* The signature pad is a WebView, which is left unanimated. */}
-      <Animated.View key={step} entering={step === 1 ? undefined : FadeIn.duration(200)} style={styles.stepContent}>
-        {renderStep()}
-      </Animated.View>
-
-      <View style={styles.navRow}>
-        {step > 0 && (
-          <Touchable style={[styles.navButton, styles.navButtonSecondary]} onPress={goBack} disabled={loading}>
-            <Text style={styles.navButtonText}>Back</Text>
-          </Touchable>
-        )}
-        <Touchable
-          style={[styles.navButton, styles.navButtonPrimary]}
-          onPress={goNext}
-          disabled={loading}
-        >
-          <Text style={[styles.navButtonText, { color: colors.textOnPrimary }]}>
-            {loading ? 'Submitting...' : step < 3 ? 'Next' : 'Submit'}
-          </Text>
+    <Screen back="Signature" scroll={false}
+      footer={<Button title="Delivered" icon="checkmark" loading={submitting} onPress={() => pad.current?.readSignature()} />}>
+      {owed > 0 ? (
+        <Card tint="yellow" style={styles.cashCard}>
+          <Muted>Collect before signing</Muted>
+          <Title>LKR {formatAmount(owed)}</Title>
+        </Card>
+      ) : (
+        <Card tint="green" style={styles.cashCard}>
+          <Text style={styles.paid}>Already paid</Text>
+          <Title size={26} style={{ color: colors.success }}>Nothing to collect</Title>
+        </Card>
+      )}
+      <View style={styles.signHeader}>
+        <Muted>Ask the customer to sign here</Muted>
+        <Touchable onPress={() => pad.current?.clearSignature()} accessibilityRole="button" hitSlop={12}>
+          <Text style={styles.clear}>Clear</Text>
         </Touchable>
       </View>
-
-      <SuccessOverlay visible={done} title="Delivery completed" onDone={() => navigation.goBack()} />
-    </ScrollView>
-  );
-}
-
-function ReviewRow({ icon, label, done, detail }: { icon: keyof typeof Ionicons.glyphMap; label: string; done: boolean; detail?: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <View style={[styles.reviewMark, { backgroundColor: done ? colors.successTint : 'transparent', borderColor: done ? colors.success : colors.separator }]}>
-        <Text style={{ fontFamily: 'IBMPlexMono_500Medium', fontSize: 14, color: done ? colors.success : colors.textTertiary }}>
-          {done ? '✓' : '✗'}
-        </Text>
+      <View style={styles.pad}>
+        <SignatureScreen
+          ref={pad}
+          onOK={submit}
+          onEmpty={() => toast.show({ type: 'error', title: 'A signature is needed' })}
+          webStyle={`.m-signature-pad{box-shadow:none;border:0;margin:0;width:100%;height:100%}
+            .m-signature-pad--body{border:0}.m-signature-pad--footer{display:none}body,html{width:100%;height:100%}`}
+        />
       </View>
-      <View style={{ flex: 1, marginLeft: 12 }}>
-        <Text style={{ fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.textPrimary }}>{label}</Text>
-        {detail && <Text style={{ fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textSecondary }}>{detail}</Text>}
-      </View>
-    </View>
+      {addingNote
+        ? <TextField label="Note for the office" value={note} onChangeText={setNote} autoFocus />
+        : <Link title={note ? `Note: ${note}` : 'Add a note'} onPress={() => setAddingNote(true)} />}
+      <Link title="Retake photo" onPress={() => setSigning(false)} />
+      {done}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  finished: { opacity: 0 }, // the form must not flash back as the success overlay fades
-  progressRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 24, marginTop: 8 },
-  progressDot: { width: 40, height: 4, borderRadius: 2 },
-  progressDotCompleted: { backgroundColor: colors.primary },
-  progressDotCurrent: { backgroundColor: colors.primary, height: 4 },
-  progressDotInactive: { backgroundColor: colors.separator },
-  stepHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  stepTitle: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 22, color: colors.textPrimary },
-  stepSubtitle: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textSecondary },
-  stepContent: { minHeight: 200 },
-  uploadArea: {
-    height: 180, borderRadius: 10,
-    justifyContent: 'center', alignItems: 'center', backgroundColor: colors.surface, width: '100%',
+  photoArea: {
+    flex: 1, marginTop: 14, borderRadius: radius, overflow: 'hidden',
+    backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center',
   },
-  uploadText: { fontFamily: 'IBMPlexMono_500Medium', fontSize: 12, color: colors.primaryText, textTransform: 'uppercase' },
-  previewImage: { width: '100%', height: 200, borderRadius: 10, marginBottom: 8 },
-  signaturePad: { height: 250, borderRadius: 10, borderWidth: 1, borderColor: colors.separator },
-  signaturePreview: { width: '100%', height: 200, borderRadius: 10, marginBottom: 8, backgroundColor: colors.surface },
-  removeText: { fontFamily: 'IBMPlexSans_400Regular', color: colors.danger, textAlign: 'center', marginTop: 8, fontSize: 14 },
-  notesInput: {
-    padding: 14, fontSize: 16, fontFamily: 'IBMPlexSans_400Regular',
-    minHeight: 120, textAlignVertical: 'top', color: colors.textPrimary,
-  },
-  navRow: { flexDirection: 'row', gap: 12, marginTop: 24, marginBottom: 40 },
-  navButton: { flex: 1, borderRadius: 10, padding: 14, alignItems: 'center', justifyContent: 'center' },
-  navButtonSecondary: { backgroundColor: colors.surface },
-  navButtonPrimary: { backgroundColor: colors.primary },
-  navButtonText: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.textPrimary },
-  reviewMark: {
-    width: 28, height: 28, borderRadius: 6, borderWidth: 1.5,
-    justifyContent: 'center', alignItems: 'center',
-  },
+  cashCard: { marginTop: 0 },
+  paid: { fontFamily: fonts.medium, fontSize: 15, color: colors.success },
+  signHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 8 },
+  clear: { fontFamily: fonts.medium, fontSize: 14, color: colors.primaryText },
+  pad: { flex: 1, minHeight: 160, borderRadius: radius, overflow: 'hidden', borderWidth: 1.5, borderColor: colors.separator },
 });

@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import { haptics } from '../../../shared/haptics';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import api from '../../../core/api/client';
 import { useToast } from '../../../shared/context/ToastContext';
 import { colors } from '../../../shared/theme';
 import Button from '../../../shared/components/Button';
 import TextField from '../../../shared/components/TextField';
+import Screen from '../../../shared/components/Screen';
+import Mascot from '../../../shared/components/Mascot';
+import { Muted, Title } from '../../../shared/components/ui';
 
 export default function SetPasswordScreen() {
-  const insets = useSafeAreaInsets();
   const { clearMustChangePassword } = useAuth();
   const toast = useToast();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -53,39 +54,19 @@ export default function SetPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 16 }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.title}>Set Your Password</Text>
-        <Text style={styles.subtitle}>Required before your first delivery</Text>
-
-        <View style={styles.form}>
-          <TextField label="CURRENT PASSWORD" password value={currentPassword} onChangeText={setCurrentPassword}
-            placeholder="Enter current password" />
-          <TextField label="NEW PASSWORD" password value={newPassword} onChangeText={setNewPassword}
-            placeholder="At least 6 characters" />
-          <TextField label="CONFIRM NEW PASSWORD" password value={confirmPassword} onChangeText={setConfirmPassword}
-            placeholder="Re-enter new password" />
-
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-
-          <Button title="Set Password" onPress={handleSetPassword} loading={loading} />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <Screen footer={<Button title="Set password" onPress={handleSetPassword} loading={loading} />}>
+      <Title style={{ marginTop: 30 }}>Set your password</Title>
+      <Muted>Needed before your first trip.</Muted>
+      <TextField label="Temporary password" password value={currentPassword} onChangeText={setCurrentPassword} />
+      <TextField label="New password" password value={newPassword} onChangeText={setNewPassword} placeholder="At least 6 characters" />
+      <TextField label="Type it again" password value={confirmPassword} onChangeText={setConfirmPassword} />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Mascot mood="calm" height={130} style={styles.mascot} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, paddingHorizontal: 16 },
-  title: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 28, color: colors.textPrimary },
-  subtitle: { fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textSecondary, marginBottom: 18 },
-  form: { width: '100%' },
   error: { fontFamily: 'IBMPlexSans_400Regular', color: colors.danger, fontSize: 13, marginTop: 16 },
+  mascot: { alignSelf: 'center', marginTop: 'auto' },
 });

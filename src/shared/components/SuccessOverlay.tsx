@@ -1,20 +1,21 @@
 import React, { useEffect, useRef } from 'react';
-import { Modal, Pressable, StyleSheet, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import Animated, { Easing, FadeIn, ZoomIn } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet } from 'react-native';
+import Mascot from './Mascot';
+import { Muted, Title } from './ui';
 import { colors } from '../theme';
 
-const SHOW_MS = 1500;
+const SHOW_MS = 2200; // the parcel mascot takes 1.3 s to land
 
 interface Props {
   visible: boolean;
   title: string;
+  subtitle?: string;
   /** Called once: after a moment, on a tap, or on the back button. */
   onDone: () => void;
 }
 
-/** Full-screen confirmation for something worth a pause, such as a finished delivery. */
-export default function SuccessOverlay({ visible, title, onDone }: Props) {
+/** Full-screen confirmation for a finished delivery. */
+export default function SuccessOverlay({ visible, title, subtitle, onDone }: Props) {
   const called = useRef(false);
   const latest = useRef(onDone);
   latest.current = onDone;
@@ -35,17 +36,15 @@ export default function SuccessOverlay({ visible, title, onDone }: Props) {
   return (
     <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={finish}>
       <Pressable style={styles.screen} onPress={finish} accessibilityRole="alert" accessibilityLabel={title}>
-        <Animated.View style={styles.circle} entering={ZoomIn.duration(320).easing(Easing.out(Easing.cubic))}>
-          <Ionicons name="checkmark" size={56} color="#FFFFFF" />
-        </Animated.View>
-        <Animated.Text style={styles.title} entering={FadeIn.delay(180).duration(220)}>{title}</Animated.Text>
+        <Mascot mood="parcel" height={220} />
+        <Title style={styles.title}>{title}</Title>
+        {!!subtitle && <Muted>{subtitle}</Muted>}
       </Pressable>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, backgroundColor: colors.background },
-  circle: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success },
-  title: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 22, color: colors.textPrimary },
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+  title: { marginTop: 18 },
 });
