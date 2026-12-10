@@ -21,6 +21,7 @@ import AlertsScreen from '../features/alerts/screens/AlertsScreen';
 import AlertDetailScreen from '../features/alerts/screens/AlertDetailScreen';
 import LiveLocationScreen from '../features/location/screens/LiveLocationScreen';
 import MoreScreen from '../features/more/screens/MoreScreen';
+import LiveUpdates from '../features/live/LiveUpdates';
 import type { RootStackParamList, TabParamList } from './types';
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -60,6 +61,7 @@ export default function AppNavigator() {
         <Stack.Screen name="LiveLocation" component={LiveLocationScreen} />
         <Stack.Screen name="TripFinished" component={TripFinishedScreen} options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack.Navigator>
+      <LiveUpdates />
     </TripProvider>
   );
 }

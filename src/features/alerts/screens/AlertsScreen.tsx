@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, RefreshControl, StyleSheet, Platform } from 'react-native';
+import { View, RefreshControl, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { haptics } from '../../../shared/haptics';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import messaging from '@react-native-firebase/messaging';
-import { showLocalNotification } from '../../../core/notifications/setupNotifications';
+import { onLiveChange } from '../../../core/live';
 import api from '../../../core/api/client';
 import { cacheData, getCachedData } from '../../../core/storage/storage';
 import type { Alert as AlertType } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
 import { isBadNews } from '../about';
-import ConfirmSheet from '../../../shared/components/ConfirmSheet';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import { useToast } from '../../../shared/context/ToastContext';
 import { timeAgo } from '../../../core/utils/helpers';
@@ -21,21 +19,6 @@ import { useTrip } from '../../trips/TripContext';
 
 type Nav = RootStackNav;
 
-function remoteMessageToAlert(remoteMessage: any): AlertType | null {
-  const data = remoteMessage?.data;
-  if (!data || typeof data !== 'object') return null;
-  const d = data as Record<string, any>;
-  if (!d.type || !d.title) return null;
-  return {
-    id: remoteMessage.messageId || Date.now().toString(),
-    type: d.type as string,
-    title: d.title as string,
-    message: (d.message || d.body || '') as string,
-    read: false,
-    createdAt: new Date().toISOString(),
-  } as AlertType;
-}
-
 export default function AlertsScreen() {
   const { refresh } = useTrip();
   const navigation = useNavigation<Nav>();
@@ -44,31 +27,14 @@ export default function AlertsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
-  // A notification that arrived while the app was open. Kept after closing so the sheet can slide away.
-  const [incoming, setIncoming] = useState<{ alert: AlertType; orderId?: string } | null>(null);
-  const [popup, setPopup] = useState(false);
-
-  function view() {
-    setPopup(false);
-    if (!incoming) return;
-    if (incoming.orderId) navigation.navigate('DeliveryDetail', { orderId: incoming.orderId });
-    else navigation.navigate('AlertDetail', { alert: incoming.alert });
-  }
-
   const unreadCount = data.filter((a) => !a.read).length;
 
   const fetchAlerts = useCallback(async () => {
     setError(null);
     try {
-      const [res, cachedPush] = await Promise.all([
-        api.get('/alerts'),
-        getCachedData<AlertType[]>('push-alerts'),
-      ]);
+      const res = await api.get('/alerts');
       const raw = res.data?.data;
-      const apiAlerts: AlertType[] = Array.isArray(raw) ? raw : raw?.content ?? [];
-      const merged = cachedPush
-        ? [...cachedPush, ...apiAlerts.filter((a) => !cachedPush.some((p) => p.id === a.id))]
-        : apiAlerts;
+      const merged: AlertType[] = Array.isArray(raw) ? [...raw] : [...(raw?.content ?? [])];
       merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       setData(merged);
       cacheData('alerts', merged);
@@ -87,32 +53,7 @@ export default function AlertsScreen() {
 
   useFocusEffect(useCallback(() => { fetchAlerts(); }, [fetchAlerts]));
 
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    try {
-      const unsub = messaging().onMessage(async (remoteMessage) => {
-        try {
-          const alert = remoteMessageToAlert(remoteMessage);
-          if (alert) {
-            setData((prev) => {
-              const next = [alert, ...prev];
-              cacheData('alerts', next);
-              cacheData('push-alerts', [alert, ...(prev.filter((a) => a.id !== alert.id))]);
-              return next;
-            });
-            const orderId = remoteMessage?.data?.orderId as string | undefined;
-            const isDelivery = alert.type?.toLowerCase().includes('delivery');
-            setIncoming({ alert, orderId: isDelivery ? orderId : undefined });
-            setPopup(true);
-          }
-          await showLocalNotification(remoteMessage);
-        } catch (e) {
-          if (__DEV__) console.log('[Alerts] onMessage error:', e);
-        }
-      });
-      return () => unsub();
-    } catch {}
-  }, []);
+  useEffect(() => onLiveChange(fetchAlerts), [fetchAlerts]);
 
   async function markAllRead() {
     try {
@@ -149,9 +90,6 @@ export default function AlertsScreen() {
             navigation.navigate('AlertDetail', { alert: item });
           }} />
       ))}
-
-      <ConfirmSheet visible={popup} title={incoming?.alert.title ?? ''} message={incoming?.alert.message}
-        action="View" dismiss="Not now" onConfirm={view} onClose={() => setPopup(false)} />
     </Screen>
   );
 }

@@ -8,7 +8,8 @@ if (Platform.OS !== 'web') {
   try {
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
       try {
-        await showLocalNotification(remoteMessage);
+        // Android has already shown a push that carries a notification: only data needs showing here.
+        if (!remoteMessage.notification) await showLocalNotification(remoteMessage);
       } catch (e) {
         if (__DEV__) console.log('[FCM] Background handler error:', e);
       }

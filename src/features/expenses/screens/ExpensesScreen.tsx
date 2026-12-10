@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api from '../../../core/api/client';
+import { onLiveChange } from '../../../core/live';
 import type { Expense } from '../../../core/api/types';
 import type { RootStackNav } from '../../../navigation/types';
 import Screen from '../../../shared/components/Screen';
@@ -39,6 +40,7 @@ export default function ExpensesScreen() {
   }, [toast]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useEffect(() => onLiveChange(load), [load]);
 
   // Only the current trip's; older ones stay with the office.
   const mine = trip && data ? data.filter((e) => e.tripId === trip.id) : [];
