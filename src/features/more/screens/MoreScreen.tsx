@@ -77,7 +77,6 @@ export default function MoreScreen() {
       </Card>
 
       <View style={{ marginTop: 10 }}>
-        <Row left={icon('receipt-outline')} title="Expenses" onPress={() => navigation.navigate('Expenses')} />
         <Row left={icon('bar-chart-outline')} title="My stats" onPress={() => navigation.navigate('Stats')} />
         <Row left={icon('location-outline')} title="My location" onPress={() => navigation.navigate('LiveLocation')} />
         <Row left={icon('key-outline')} title="Change password" onPress={() => navigation.navigate('ChangePassword')} />

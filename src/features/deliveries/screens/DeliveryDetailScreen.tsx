@@ -103,10 +103,15 @@ export default function DeliveryDetailScreen() {
     }
   }
 
-  const footer = status === 'ASSIGNED'
-    ? <SwipeToConfirm label="Swipe: picked up" color={colors.primary} onConfirm={pickUp} />
-    : open ? <Button title="Complete delivery" icon="camera" onPress={() => navigation.navigate('DeliveryComplete', { orderId })} />
-    : null;
+  // Pinned, so reporting a problem never scrolls out of reach on a long order.
+  const footer = open ? (
+    <>
+      {status === 'ASSIGNED'
+        ? <SwipeToConfirm label="Swipe: picked up" color={colors.primary} onConfirm={pickUp} />
+        : <Button title="Complete delivery" icon="camera" onPress={() => navigation.navigate('DeliveryComplete', { orderId })} />}
+      <Link title="Report a problem" onPress={() => setReporting(true)} />
+    </>
+  ) : null;
 
   return (
     <Screen back={delivery.orderInfo?.orderNumber ?? delivery.orderNumber} footer={footer}>
@@ -147,8 +152,6 @@ export default function DeliveryDetailScreen() {
         </Touchable>
       ))}
       {!!delivery.driverNotes && <Card><Muted>Your note</Muted><Text style={styles.note}>{delivery.driverNotes}</Text></Card>}
-
-      {open && <Link title="Report a problem" onPress={() => setReporting(true)} />}
 
       <ReportSheet visible={reporting} onClose={() => setReporting(false)} onSubmit={fail} />
     </Screen>

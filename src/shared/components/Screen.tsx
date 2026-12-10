@@ -11,6 +11,8 @@ interface Props {
   children: React.ReactNode;
   /** Shows a back arrow with this label. */
   back?: string;
+  /** Pinned at the top; only what is under it scrolls. */
+  header?: React.ReactNode;
   /** Pinned at the bottom, always in reach. */
   footer?: React.ReactNode;
   /** A tab screen: the floating menu is below it and already clears the system area. */
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** Every screen: a back row, scrolling content, and the main action pinned underneath. */
-export default function Screen({ children, back, footer, tab, scroll = true, refreshControl, contentStyle }: Props) {
+export default function Screen({ children, back, header, footer, tab, scroll = true, refreshControl, contentStyle }: Props) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   // The app draws behind the keyboard, so make room for it ourselves.
@@ -36,8 +38,9 @@ export default function Screen({ children, back, footer, tab, scroll = true, ref
           <Text style={styles.backText}>{back}</Text>
         </Touchable>
       )}
+      {header ? <View style={styles.header}>{header}</View> : null}
       {scroll ? (
-        <ScrollView style={styles.screen} contentContainerStyle={[styles.content, contentStyle]}
+        <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !!header && styles.under, contentStyle]}
           refreshControl={refreshControl} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
@@ -54,5 +57,7 @@ const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: gutter - 4, alignSelf: 'flex-start' },
   backText: { fontFamily: fonts.medium, fontSize: 16, color: colors.textPrimary },
   content: { flexGrow: 1, paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 12 },
+  header: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 4 },
+  under: { paddingTop: 0 },
   footer: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 14 },
 });

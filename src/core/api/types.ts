@@ -95,6 +95,8 @@ export interface Expense {
   status: string;
   receiptUrl?: string;
   createdAt: string;
+  tripId?: string | null;
+  tripName?: string | null;
 }
 
 export interface Alert {

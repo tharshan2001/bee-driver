@@ -12,6 +12,7 @@ type Icon = keyof typeof Ionicons.glyphMap;
 const ICONS: Record<string, [Icon, Icon]> = {
   Home: ['home', 'home-outline'],
   Trip: ['cube', 'cube-outline'],
+  Expenses: ['receipt', 'receipt-outline'],
   Alerts: ['notifications', 'notifications-outline'],
   Profile: ['person', 'person-outline'],
 };

@@ -17,7 +17,7 @@ import { colors, fonts, radius } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { splitAddress } from '../../deliveries/address';
 import { useTrip } from '../TripContext';
-import { byArea, owedBy, plural, statusOf, summarise } from '../summary';
+import { owedBy, plural, statusOf, summarise } from '../summary';
 import { LoadList, LoadSwipe } from './LoadUp';
 
 /** The round itself: start it, load up, work through it, finish it. */
@@ -89,22 +89,24 @@ export default function TripScreen() {
 
   return (
     <Screen tab refreshControl={pulling}
-      footer={finished ? <Button title="Finish trip" onPress={() => navigation.navigate('FinishTrip')} /> : null}>
-      <Title>{trip.name}</Title>
-      <Muted>
-        {finished ? `${s.done} of ${s.total} done` : `${s.left.length} to do · LKR ${formatAmount(s.toCollect)} to collect`}
-      </Muted>
+      footer={finished ? <Button title="Finish trip" onPress={() => navigation.navigate('FinishTrip')} /> : null}
+      header={<>
+        <Title>{trip.name}</Title>
+        <Muted>
+          {finished ? `${s.done} of ${s.total} done` : `${s.left.length} to do · LKR ${formatAmount(s.toCollect)} to collect`}
+        </Muted>
 
-      <View style={styles.strip}>
-        <Action icon="checkmark-circle" color={colors.success} label={`Delivered ${s.delivered.length}`}
-          onPress={() => navigation.navigate('OrderList', { kind: 'delivered' })} />
-        <View style={styles.rule} />
-        <Action icon="close-circle" color={colors.danger} label={`Failed ${s.failed.length}`}
-          onPress={() => navigation.navigate('OrderList', { kind: 'failed' })} />
-        <View style={styles.rule} />
-        <Action icon="receipt-outline" color={colors.textPrimary} label="Expense"
-          onPress={() => navigation.navigate('CreateExpense', { tripId: trip.id })} />
-      </View>
+        <View style={styles.strip}>
+          <Action icon="checkmark-circle" color={colors.success} label={`Delivered ${s.delivered.length}`}
+            onPress={() => navigation.navigate('OrderList', { kind: 'delivered' })} />
+          <View style={styles.rule} />
+          <Action icon="close-circle" color={colors.danger} label={`Failed ${s.failed.length}`}
+            onPress={() => navigation.navigate('OrderList', { kind: 'failed' })} />
+          <View style={styles.rule} />
+          <Action icon="receipt-outline" color={colors.textPrimary} label="Expense"
+            onPress={() => navigation.navigate('CreateExpense', { tripId: trip.id })} />
+        </View>
+      </>}>
 
       {finished ? (
         <Notice mood="excited" title="All done" sub="Finish the trip when you are back." />
@@ -114,18 +116,18 @@ export default function TripScreen() {
             <Link icon="cube-outline" title={`Load ${plural(s.toLoad.length, 'new order')}`}
               onPress={() => navigation.navigate('LoadUp')} />
           )}
-          {byArea(s.left).map(([area, list]) => (
-            <View key={area}>
-              <Text style={styles.area}>{area}</Text>
-              {list.map((d, i) => (
-                <Row key={d.orderId} title={d.customer.name} last={i === list.length - 1}
-                  sub={splitAddress(d.customer.address, d.customer.district).street}
+          <View style={styles.list}>
+            {s.left.map((d, i) => {
+              const { street, area } = splitAddress(d.customer.address, d.customer.district);
+              return (
+                <Row key={d.orderId} title={d.customer.name} last={i === s.left.length - 1}
+                  sub={[street, area].filter((p, n, all) => p && all.indexOf(p) === n).join(', ')}
                   tag={statusOf(d) === 'IN_TRANSIT' ? 'On the way' : undefined}
                   right={owedBy(d) > 0 ? formatAmount(owedBy(d)) : 'Paid'}
                   onPress={() => open(d.orderId)} />
-              ))}
-            </View>
-          ))}
+              );
+            })}
+          </View>
         </>
       )}
     </Screen>
@@ -149,5 +151,5 @@ const styles = StyleSheet.create({
   rule: { width: 1, backgroundColor: colors.background },
   action: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14 },
   actionText: { fontFamily: fonts.body, fontSize: 13, color: colors.textPrimary },
-  area: { fontFamily: fonts.title, fontSize: 20, color: colors.textPrimary, marginTop: 22 },
+  list: { marginTop: 8 },
 });

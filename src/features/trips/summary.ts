@@ -22,14 +22,4 @@ export function summarise(deliveries: DriverDelivery[]) {
   };
 }
 
-/** Areas with their deliveries, biggest group first. */
-export function byArea(deliveries: DriverDelivery[]): [string, DriverDelivery[]][] {
-  const groups = new Map<string, DriverDelivery[]>();
-  for (const d of deliveries) {
-    const area = areaOf(d);
-    groups.set(area, [...(groups.get(area) ?? []), d]);
-  }
-  return [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-}
-
 export const plural = (n: number, one: string, many = `${one.replace(/y$/, 'ie')}s`) => `${n} ${n === 1 ? one : many}`;

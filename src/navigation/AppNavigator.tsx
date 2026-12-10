@@ -32,6 +32,7 @@ function MainTabs() {
     <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Trip" component={TripScreen} />
+      <Tab.Screen name="Expenses" component={ExpensesScreen} />
       <Tab.Screen name="Alerts" component={AlertsScreen} />
       <Tab.Screen name="Profile" component={MoreScreen} />
     </Tab.Navigator>
@@ -55,7 +56,6 @@ export default function AppNavigator() {
         <Stack.Screen name="FinishTrip" component={FinishTripScreen} options={{ animation: task }} />
         <Stack.Screen name="EditProfile" component={ProfileScreen} />
         <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
-        <Stack.Screen name="Expenses" component={ExpensesScreen} />
         <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ animation: task }} />
         <Stack.Screen name="Stats" component={StatsScreen} />
         <Stack.Screen name="AlertDetail" component={AlertDetailScreen} />
