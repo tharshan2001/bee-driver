@@ -38,7 +38,7 @@ module.exports = {
     userInterfaceStyle: 'light',
     splash: {
       image: './assets/splash-icon.png',
-      backgroundColor: '#FFF3CD', // the same tint as the in-app launch screen
+      backgroundColor: '#FFFFFF', // plain, so the in-app launch screen is the only one seen
       resizeMode: 'contain',
     },
     ios: {
