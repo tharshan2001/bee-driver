@@ -102,7 +102,7 @@ export default function ShopScreen() {
         columnWrapperStyle={styles.row} onScroll={onScroll} scrollEventThrottle={16}
         onEndReached={loadMore} onEndReachedThreshold={2.5} initialNumToRender={8} windowSize={9}
         showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.list, { paddingTop: headerHeight }]}
+        contentContainerStyle={[styles.list, { paddingTop: headerHeight + 24 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} progressViewOffset={headerHeight} />}
         ListEmptyComponent={loading ? <ActivityIndicator color={colors.textSecondary} style={styles.wait} />
           : error ? <Link title={`${error}. Try again`} icon="refresh" onPress={refresh} />
