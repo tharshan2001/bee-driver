@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { useTrip } from '../../trips/TripContext';
 import { isNativeLocationSharing } from '../services/NativeLocationModule';
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
@@ -10,8 +9,6 @@ import { Link, Notice } from '../../../shared/components/ui';
 const REFRESH_MS = 15_000;
 
 export default function LiveLocationScreen() {
-  const { trip } = useTrip();
-  const onTrip = trip?.status === 'IN_PROGRESS';
   const [sharing, setSharing] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [place, setPlace] = useState('');
@@ -76,8 +73,8 @@ export default function LiveLocationScreen() {
         <Notice mood="calm" title="Finding you" />
       ) : (
         <Notice mood="calm"
-          title={!onTrip ? 'Location not shared' : sharing ? 'Sharing your location' : 'Waiting for signal'}
-          sub={!onTrip ? 'It is shared only while you are on a trip.' : [place, accuracy].filter(Boolean).join(', ')} />
+          title={sharing ? 'Sharing your location' : 'Waiting for signal'}
+          sub={[place, accuracy].filter(Boolean).join(', ')} />
       )}
     </Screen>
   );
