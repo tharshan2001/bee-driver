@@ -25,6 +25,7 @@ export interface NativeLocationModule {
   stop(): Promise<boolean>;
   isActive(): Promise<boolean>;
   isSharing(): Promise<boolean>;
+  isBackgroundRestricted(): Promise<boolean>;
   getLastLocation(): Promise<LocationResult | null>;
   setDriverId(driverId: string): Promise<boolean>;
 }
@@ -38,6 +39,8 @@ const Impl: NativeLocationModule = {
     NativeLocation?.isActive() ?? Promise.resolve(false),
   isSharing: () =>
     NativeLocation?.isSharing() ?? Promise.resolve(false),
+  isBackgroundRestricted: () =>
+    NativeLocation?.isBackgroundRestricted() ?? Promise.resolve(false),
   getLastLocation: () =>
     (NativeLocation?.getLastLocation() ?? Promise.resolve(null)) as Promise<LocationResult | null>,
   setDriverId: (id: string) =>
@@ -78,6 +81,15 @@ export const isNativeLocationSharing = async (): Promise<boolean> => {
   if (Platform.OS !== 'android') return false;
   try {
     return await Impl.isSharing();
+  } catch (e) {
+    return false;
+  }
+};
+
+export const isBackgroundRestricted = async (): Promise<boolean> => {
+  if (Platform.OS !== 'android') return false;
+  try {
+    return await Impl.isBackgroundRestricted();
   } catch (e) {
     return false;
   }

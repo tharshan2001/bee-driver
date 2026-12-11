@@ -3,6 +3,7 @@ import { AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { cacheData, getCachedData } from '../../../core/storage/storage';
+import { isBackgroundRestricted } from '../../location/services/NativeLocationModule';
 
 const PERMISSION_CHECKED_KEY = 'permissions-checked-v2';
 
@@ -73,16 +74,19 @@ async function findBlocked(firstRun: boolean): Promise<Blocked | null> {
     };
   }
 
-  return firstRun ? askTheRest() : null;
+  return findMissing(firstRun);
 }
 
-/** Background location and notifications, asked for once. */
-async function askTheRest(): Promise<Blocked | null> {
-  if (await getCachedData<boolean>(PERMISSION_CHECKED_KEY)) return null;
+/**
+ * Background use and notifications. Looked at every time, so a sheet shows only while something
+ * is actually off; the phone's own boxes are raised once, on first run.
+ */
+async function findMissing(firstRun: boolean): Promise<Blocked | null> {
+  const mayAsk = firstRun && !(await getCachedData<boolean>(PERMISSION_CHECKED_KEY));
   const openSettings = { action: 'Open Settings', fix: () => Linking.openSettings() };
 
   let background = await Location.getBackgroundPermissionsAsync();
-  if (!background.granted) background = await Location.requestBackgroundPermissionsAsync();
+  if (!background.granted && mayAsk) background = await Location.requestBackgroundPermissionsAsync();
   if (!background.granted) {
     return {
       title: 'Allow all the time',
@@ -91,9 +95,18 @@ async function askTheRest(): Promise<Blocked | null> {
     };
   }
 
+  // With this set, sharing stops as soon as the app is left.
+  if (await isBackgroundRestricted()) {
+    return {
+      title: 'Allow background use',
+      message: 'Your location stops when you leave eBee Go. In Settings, tap Battery, then choose "Unrestricted".',
+      ...openSettings,
+    };
+  }
+
   let notifications = await Notifications.getPermissionsAsync();
-  if (!notifications.granted) notifications = await Notifications.requestPermissionsAsync();
-  cacheData(PERMISSION_CHECKED_KEY, true);
+  if (!notifications.granted && mayAsk) notifications = await Notifications.requestPermissionsAsync();
+  if (mayAsk) await cacheData(PERMISSION_CHECKED_KEY, true);
   return notifications.granted ? null : {
     title: 'Allow notifications',
     message: 'So you hear about new deliveries.',
