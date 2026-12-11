@@ -19,7 +19,7 @@ import { haptics } from '../../../shared/haptics';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts, radius } from '../../../shared/theme';
 import { useTrip } from '../../trips/TripContext';
-import { owedBy, plural, statusOf, summarise } from '../../trips/summary';
+import { owedBy, plural, summarise } from '../../trips/summary';
 
 /** Proof of delivery: a photo, then a signature. */
 export default function DeliveryCompleteScreen() {
@@ -60,11 +60,6 @@ export default function DeliveryCompleteScreen() {
   async function submit(signature: string) {
     setSubmitting(true);
     try {
-      // The server only completes a delivery that is on the way.
-      if (delivery && statusOf(delivery) === 'PICKED_UP') {
-        await api.patch(`/driver/deliveries/${orderId}/status`, { status: 'IN_TRANSIT' });
-        setDelivery({ ...delivery, status: 'IN_TRANSIT' });
-      }
       const form = new FormData();
       form.append('photo', { uri: photo, type: 'image/jpeg', name: 'delivery_photo.jpg' } as any);
       form.append('signature', { uri: signature, type: 'image/png', name: 'signature.png' } as any);

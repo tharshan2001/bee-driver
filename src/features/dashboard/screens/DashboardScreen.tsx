@@ -3,11 +3,10 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Screen from '../../../shared/components/Screen';
-import Button from '../../../shared/components/Button';
 import Mascot, { Mood } from '../../../shared/components/Mascot';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
-import { Card, Link, Muted, Row, Segments, Tiles, Title } from '../../../shared/components/ui';
+import { Card, Link, Muted, Row, Segments, Title } from '../../../shared/components/ui';
 import type { DriverDelivery } from '../../../core/api/types';
 import { useTrip } from '../../trips/TripContext';
 import { owedBy, plural, summarise } from '../../trips/summary';
@@ -34,12 +33,10 @@ export default function DashboardScreen() {
   if (error && !trip) return <ErrorScreen message={error} onRetry={refresh} />;
 
   const s = summarise(deliveries);
-  const way = s.onWay;
 
   const openTrip = () => navigation.navigate('Trip' as never);
   const openDelivery = (orderId: string) => navigation.navigate('DeliveryDetail', { orderId });
 
-  let footer: React.ReactNode = null;
   let body: React.ReactNode;
 
   if (!trip) {
@@ -71,34 +68,6 @@ export default function DashboardScreen() {
         )}
       </>
     );
-  } else if (way) {
-    const { street, area } = splitAddress(way.customer.address, way.customer.district);
-    const open = () => navigation.navigate('DeliveryDetail', { orderId: way.orderId });
-    footer = <Button title="Open delivery" onPress={open} />;
-    body = (
-      <>
-        <Card tint="yellow" onPress={open} style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={{ flex: 1 }}>
-              <Muted>On the way to</Muted>
-              <Title size={30} style={{ marginTop: 6 }}>{way.customer.name}</Title>
-            </View>
-            <Mascot mood="wink" height={122} />
-          </View>
-          <Text style={styles.address}>{street}</Text>
-          <Muted>{area}</Muted>
-          <View style={styles.divider} />
-          <View style={styles.split}>
-            <Muted>{owedBy(way) > 0 ? 'Collect cash' : 'Already paid'}</Muted>
-            {owedBy(way) > 0 && <Text style={styles.cash}>LKR {formatAmount(owedBy(way))}</Text>}
-          </View>
-        </Card>
-        <Tiles items={[
-          { value: `${s.left.length - 1}`, label: 'more after this' },
-          { value: `${s.done} of ${s.total}`, label: 'done' },
-        ]} />
-      </>
-    );
   } else if (s.total > 0 && s.left.length === 0) {
     const spent = (trip.expenses ?? []).reduce((sum, e) => sum + (e.amount || 0), 0);
     body = (
@@ -120,7 +89,7 @@ export default function DashboardScreen() {
   }
 
   return (
-    <Screen tab footer={footer} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} />}>
+    <Screen tab refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} />}>
       <View style={styles.header}>
         <Muted>{name ? `Hi, ${name}` : 'Hi'}</Muted>
         {trip ? (
@@ -197,17 +166,11 @@ function Line({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   header: { marginBottom: 0 },
   route: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  hero: { marginTop: 8 },
   compact: { marginTop: 14, paddingTop: 18, paddingBottom: 18 },
   compactTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   collect: { fontFamily: fonts.medium, fontSize: 15, color: colors.textPrimary, marginTop: 8 },
   emptyHero: { alignItems: 'center', paddingVertical: 34, marginTop: 8 },
-  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   note: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, marginTop: 2 },
-  address: { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary, marginTop: 10 },
-  divider: { height: 1, backgroundColor: colors.background, marginVertical: 14 },
-  split: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  cash: { fontFamily: fonts.title, fontSize: 22, color: colors.textPrimary },
   orders: { marginTop: 16, paddingTop: 16, paddingBottom: 0, paddingHorizontal: 16 },
   viewAll: { alignSelf: 'flex-end' },
   ordersTitle: { fontFamily: fonts.title, fontSize: 18, color: colors.textPrimary },
