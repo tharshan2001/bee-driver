@@ -80,6 +80,12 @@ export function Pill({ stage }: { stage: Stage }) {
   return <Text style={[styles.pill, { backgroundColor, color }]}>{stage.label}</Text>;
 }
 
+/** The stage as one coloured word: lighter than a pill, for long lists. */
+export function Status({ stage }: { stage: Stage }) {
+  const [, color] = TONES[stage.tone];
+  return <Text style={{ fontFamily: fonts.medium, ...type.caption, color }}>{stage.label}</Text>;
+}
+
 /** The office's message, running across the screen. Nothing to say, nothing shown. */
 export function Ticker({ message }: { message?: string }) {
   const reduceMotion = useReducedMotion();

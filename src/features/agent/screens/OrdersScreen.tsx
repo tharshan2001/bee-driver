@@ -7,16 +7,22 @@ import Screen from '../../../shared/components/Screen';
 import Touchable from '../../../shared/components/Touchable';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
-import { Muted, Notice, Title } from '../../../shared/components/ui';
-import { formatDate } from '../../../core/utils/helpers';
+import { Muted, Notice } from '../../../shared/components/ui';
 import { colors, fonts, gutter, radius, type, figures } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { fetchOrders, type Order } from '../api';
 import { lkr, stageOf } from '../format';
-import { Pill, useLoad } from '../parts';
+import { Status, useLoad } from '../parts';
 import { useHideOnScroll } from '../useHideOnScroll';
 
 const STEP = 30;
+
+/** "Dec 11", with the year only when it is not this one. */
+function shortDate(date: string) {
+  const d = new Date(date);
+  const same = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(same ? {} : { year: 'numeric' }) });
+}
 
 export default function OrdersScreen() {
   const navigation = useNavigation<RootStackNav>();
@@ -44,12 +50,12 @@ export default function OrdersScreen() {
             <View style={styles.icon}>
               <Ionicons name="cube-outline" size={22} color={colors.textSecondary} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{o.customerName || 'Walk-in'}</Text>
-              <Muted style={[type.caption, figures]}>{formatDate(o.createdAt)} · {lkr(o.totalAmount)}</Muted>
-              <Muted style={[type.caption, figures]}>{o.orderNumber}</Muted>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Status stage={stageOf(o)} />
+              <Text style={styles.name} numberOfLines={1}>{o.customerName || 'Walk-in'}</Text>
+              <Muted style={type.caption}>{shortDate(o.createdAt)}</Muted>
             </View>
-            <Pill stage={stageOf(o)} />
+            <Text style={styles.amount}>{lkr(o.totalAmount)}</Text>
           </Touchable>
         )}
         onScroll={onScroll} scrollEventThrottle={16} onEndReached={more} onEndReachedThreshold={1.5}
@@ -61,7 +67,6 @@ export default function OrdersScreen() {
           : <Muted style={{ marginTop: 12 }}>No orders found.</Muted>} />
 
       <Animated.View style={[styles.header, slide]} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-        <Title style={{ marginBottom: 12 }}>Orders</Title>
         {data.length > 0 && (
           <View style={styles.search}>
             <Ionicons name="search" size={20} color={colors.textSecondary} />
@@ -91,7 +96,8 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontFamily: fonts.body, fontSize: type.body.fontSize, color: colors.textPrimary },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: -14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.separator },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 88, paddingVertical: 10 },
   icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  amount: { fontFamily: fonts.medium, ...type.body, ...figures, color: colors.textPrimary },
   name: { fontFamily: fonts.medium, ...type.body, color: colors.textPrimary },
 });
