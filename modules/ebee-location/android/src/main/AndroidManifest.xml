@@ -30,9 +30,5 @@
         android:name="com.ebee.driver.location.AlarmReceiver"
         android:enabled="true"
         android:exported="false" />
-    <receiver
-        android:name="com.ebee.driver.location.LocationReceiver"
-        android:enabled="true"
-        android:exported="false" />
   </application>
 </manifest>

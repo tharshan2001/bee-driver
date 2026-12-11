@@ -2,6 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import api from '../../core/api/client';
 import { cacheData, getCachedData } from '../../core/storage/storage';
 import type { Alert, DriverDelivery } from '../../core/api/types';
+import { useAuth } from '../../context/AuthContext';
+import { useLocationTracking } from '../location/hooks/useLocationTracking';
 import type { Trip } from './types';
 
 /** What was finished last, kept on the phone: the server has no list of past trips for this app. */
@@ -44,6 +46,11 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [lastTrip, setLastTrip] = useState<LastTrip | null>(null);
   const latest = useRef(0);
+  const { driverId } = useAuth();
+
+  // Unknown until the trip has loaded, or when it could not be and nothing was saved.
+  const onTrip = loading || (error && !data.trip) ? null : data.trip?.status === 'IN_PROGRESS';
+  useLocationTracking(onTrip, driverId);
 
   const refresh = useCallback(async () => {
     const run = ++latest.current;

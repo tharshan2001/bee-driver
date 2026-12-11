@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.work.WorkManager
 import com.facebook.react.bridge.*
 
 class LocationModule(reactContext: ReactApplicationContext) :
@@ -72,18 +73,24 @@ class LocationModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stop(promise: Promise) {
         try {
+            val ctx = reactApplicationContext
             savePrefs("", "", "", "", false)
-
-            val intent = Intent(reactApplicationContext, NativeLocationService::class.java).apply {
-                action = NativeLocationService.ACTION_STOP
-            }
-            reactApplicationContext.startService(intent)
+            AlarmReceiver.cancel(ctx)
+            WorkManager.getInstance(ctx).cancelUniqueWork(NativeLocationService.WORK_NAME)
+            WebSocketManager.disconnect()
+            // stopService, unlike a stop message, is allowed while the app is in the background.
+            ctx.stopService(Intent(ctx, NativeLocationService::class.java))
             Log.d(TAG, "Location service stopped")
             promise.resolve(true)
         } catch (e: Exception) {
             Log.e(TAG, "Stop error", e)
             promise.reject("STOP_ERROR", e.message, e)
         }
+    }
+
+    @ReactMethod
+    fun isSharing(promise: Promise) {
+        promise.resolve(WebSocketManager.isSharing())
     }
 
     @ReactMethod

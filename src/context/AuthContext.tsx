@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { getTokens, clearTokens, saveTokens, saveDriverId, getDriverId, saveAvailability, getAvailability } from '../core/storage/storage';
 import api, { onAuthExpired, isSessionRejected } from '../core/api/client';
 import type { LoginResponse } from '../core/api/types';
-import { useLocationTracking } from '../features/location/hooks/useLocationTracking';
+import { stopNativeLocation } from '../features/location/services/NativeLocationModule';
 import PermissionPrompts from '../features/permissions/PermissionPrompts';
 import { registerFcmToken } from '../core/notifications/registerFcmToken';
 import messaging from '@react-native-firebase/messaging';
@@ -12,7 +12,6 @@ interface AuthState {
   isAuthenticated: boolean;
   driverId: string | null;
   availability: boolean;
-  isTracking: boolean;
   mustChangePassword: boolean;
 }
 
@@ -36,20 +35,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isAuthenticated: false,
     driverId: null,
     availability: false,
-    isTracking: false,
     mustChangePassword: false,
   });
 
-  const { isTracking } = useLocationTracking(state.isAuthenticated, state.driverId ?? undefined);
-
+  // Signed out, by the button or by the server: nothing may go on sharing the location.
   useEffect(() => {
-    setState((prev) => ({ ...prev, isTracking }));
-  }, [isTracking]);
+    if (!state.isLoading && !state.isAuthenticated) stopNativeLocation();
+  }, [state.isLoading, state.isAuthenticated]);
 
   useEffect(() => {
     checkAuth();
     const unsub = onAuthExpired(() => {
-      setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, isTracking: false, mustChangePassword: false });
+      setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, mustChangePassword: false });
     });
     return unsub;
   }, []);
@@ -97,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {}
-    setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, isTracking: false, mustChangePassword: false });
+    setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, mustChangePassword: false });
   }
 
   const login = useCallback(async (email: string, password: string) => {
@@ -130,7 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     try { await api.post('/auth/logout'); } catch {}
     await clearTokens();
-    setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, isTracking: false, mustChangePassword: false });
+    setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, mustChangePassword: false });
   }, []);
 
   const setAvailability = useCallback(async (available: boolean) => {

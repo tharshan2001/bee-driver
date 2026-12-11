@@ -15,6 +15,14 @@ class AlarmReceiver : BroadcastReceiver() {
         private const val TAG = "AlarmReceiver"
         private const val ALARM_REQUEST_CODE = 9999
 
+        fun cancel(context: Context) {
+            val pending = PendingIntent.getBroadcast(
+                context, ALARM_REQUEST_CODE, Intent(context, AlarmReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            ) ?: return
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        }
+
         fun scheduleNext(context: Context) {
             try {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -51,13 +59,11 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.d(TAG, "Alarm fired")
 
-        scheduleNext(context)
-
-        WebSocketManager.setContext(context)
-
         val prefs = context.getSharedPreferences("location_prefs", Context.MODE_PRIVATE)
         val wasActive = prefs.getBoolean("was_active", false)
         if (!wasActive || !LocationAccess.grantedInBackground(context)) return
+
+        scheduleNext(context)
 
         val running = NativeLocationService.isServiceRunning()
         if (!running) {
@@ -71,7 +77,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 context.startService(serviceIntent)
             }
         } else {
-            WebSocketManager.reconnect()
+            WebSocketManager.connect()
         }
     }
 }

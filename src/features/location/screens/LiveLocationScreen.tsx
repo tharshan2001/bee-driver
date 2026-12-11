@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { useAuth } from '../../../context/AuthContext';
+import { useTrip } from '../../trips/TripContext';
+import { isNativeLocationSharing } from '../services/NativeLocationModule';
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
 import { Link, Notice } from '../../../shared/components/ui';
@@ -9,7 +10,9 @@ import { Link, Notice } from '../../../shared/components/ui';
 const REFRESH_MS = 15_000;
 
 export default function LiveLocationScreen() {
-  const { isTracking } = useAuth();
+  const { trip } = useTrip();
+  const onTrip = trip?.status === 'IN_PROGRESS';
+  const [sharing, setSharing] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [place, setPlace] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -42,9 +45,12 @@ export default function LiveLocationScreen() {
 
   useEffect(() => {
     mounted.current = true;
+    const check = () => isNativeLocationSharing().then((s) => { if (mounted.current) setSharing(s); });
+    check();
+    const checker = setInterval(check, 3_000);
     read();
     const timer = setInterval(read, REFRESH_MS);
-    return () => { mounted.current = false; clearInterval(timer); };
+    return () => { mounted.current = false; clearInterval(timer); clearInterval(checker); };
   }, [read]);
 
   const openInMaps = () => {
@@ -69,8 +75,9 @@ export default function LiveLocationScreen() {
       ) : !location ? (
         <Notice mood="calm" title="Finding you" />
       ) : (
-        <Notice mood="calm" title={isTracking ? 'Sharing your location' : 'Location not shared'}
-          sub={[place, accuracy].filter(Boolean).join(', ')} />
+        <Notice mood="calm"
+          title={!onTrip ? 'Location not shared' : sharing ? 'Sharing your location' : 'Waiting for signal'}
+          sub={!onTrip ? 'It is shared only while you are on a trip.' : [place, accuracy].filter(Boolean).join(', ')} />
       )}
     </Screen>
   );

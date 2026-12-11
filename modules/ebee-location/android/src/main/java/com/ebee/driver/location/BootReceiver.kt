@@ -34,9 +34,6 @@ class BootReceiver : BroadcastReceiver() {
 
             Log.d(TAG, "Starting location service after boot")
 
-            WebSocketManager.setContext(ctx)
-            WebSocketManager.configure(wsUrl, authToken, driverId)
-
             val serviceIntent = Intent(ctx, NativeLocationService::class.java).apply {
                 action = NativeLocationService.ACTION_START
                 putExtra(NativeLocationService.EXTRA_API_URL, apiUrl)
