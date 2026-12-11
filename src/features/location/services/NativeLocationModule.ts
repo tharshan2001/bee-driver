@@ -24,6 +24,7 @@ export interface NativeLocationModule {
   start(authToken: string, apiUrl: string, wsUrl: string): Promise<boolean>;
   stop(): Promise<boolean>;
   isActive(): Promise<boolean>;
+  isSharing(): Promise<boolean>;
   getLastLocation(): Promise<LocationResult | null>;
   setDriverId(driverId: string): Promise<boolean>;
 }
@@ -35,6 +36,8 @@ const Impl: NativeLocationModule = {
     NativeLocation?.stop() ?? Promise.reject(new Error('Native module not available')),
   isActive: () =>
     NativeLocation?.isActive() ?? Promise.resolve(false),
+  isSharing: () =>
+    NativeLocation?.isSharing() ?? Promise.resolve(false),
   getLastLocation: () =>
     (NativeLocation?.getLastLocation() ?? Promise.resolve(null)) as Promise<LocationResult | null>,
   setDriverId: (id: string) =>
@@ -65,6 +68,16 @@ export const isNativeLocationActive = async (): Promise<boolean> => {
   if (Platform.OS !== 'android') return false;
   try {
     return await Impl.isActive();
+  } catch (e) {
+    return false;
+  }
+};
+
+/** True when a position has reached the server in the last half minute. */
+export const isNativeLocationSharing = async (): Promise<boolean> => {
+  if (Platform.OS !== 'android') return false;
+  try {
+    return await Impl.isSharing();
   } catch (e) {
     return false;
   }

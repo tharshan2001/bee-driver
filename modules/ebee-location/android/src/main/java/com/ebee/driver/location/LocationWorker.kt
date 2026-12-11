@@ -31,9 +31,6 @@ class LocationWorker(
         val authToken = prefs.getString("auth_token", "") ?: ""
         val driverId = prefs.getString("driver_id", "") ?: ""
 
-        WebSocketManager.setContext(applicationContext)
-        WebSocketManager.configure(wsUrl, authToken, driverId)
-
         val running = NativeLocationService.isServiceRunning()
         if (!running) {
             Log.d(TAG, "Service not running — restarting")
@@ -49,7 +46,7 @@ class LocationWorker(
                 Log.e(TAG, "Failed to start service: ${e.message}")
             }
         } else {
-            WebSocketManager.reconnect()
+            WebSocketManager.connect()
         }
 
         try {

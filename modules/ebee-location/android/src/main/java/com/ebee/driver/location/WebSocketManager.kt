@@ -1,30 +1,40 @@
 package com.ebee.driver.location
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
-import okhttp3.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+/**
+ * The one connection that carries positions to the server. Only the newest unsent position is
+ * kept: the server holds no history, so older ones have nowhere to go.
+ */
 object WebSocketManager {
 
     private const val TAG = "WebSocketManager"
+    private const val MAX_DELAY_MS = 30_000L
+    private const val RECENT_MS = 30_000L
 
+    private var url = ""
+    private var authToken = ""
     private var ws: WebSocket? = null
-    private var isConnected = false
     private var isAuthenticated = false
-    private var reconnectAttempts = 0
-    private val maxReconnectDelay = 30_000L
-    private val baseDelay = 1_000L
+    private var wanted = false
+    private var attempts = 0
+    private var pending: LocationData? = null
+    private var lastSentAt = 0L
 
-    private var url: String = "wss://ebee.lk/raw-ws/driver"
-    private var authToken: String = ""
-    private var driverId: String = ""
-    private var appContext: Context? = null
+    var onGpsConfig: ((intervalMs: Long, minAccuracy: Int) -> Unit)? = null
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val handler = Handler(Looper.getMainLooper())
+    private val retry = Runnable { connect() }
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -33,177 +43,128 @@ object WebSocketManager {
         .pingInterval(15, TimeUnit.SECONDS)
         .build()
 
-    fun setContext(context: Context) {
-        appContext = context.applicationContext
-    }
-
-    fun configure(wsUrl: String, token: String, driver: String) {
-        if (wsUrl.isNotEmpty() && wsUrl != url) {
-            // A different server: drop the old connection so the next connect() uses this one.
-            url = wsUrl
-            isConnected = false
-            isAuthenticated = false
-            ws?.close(1000, "Server changed")
-            ws = null
-        }
+    @Synchronized
+    fun configure(wsUrl: String, token: String) {
+        val moved = wsUrl.isNotEmpty() && wsUrl != url
+        // A new token matters only to a connection that has not got in yet.
+        val stuck = token != authToken && !isAuthenticated
+        if (wsUrl.isNotEmpty()) url = wsUrl
         authToken = token
-        driverId = driver
-        Log.d(TAG, "Configured — URL: $url driverId: $driver")
+        if (moved || stuck) drop()
     }
 
+    /** Does nothing when a connection is already open or opening. */
+    @Synchronized
     fun connect() {
-        if (isConnected) {
-            Log.d(TAG, "Already connected")
-            return
+        wanted = true
+        handler.removeCallbacks(retry)
+        if (ws != null || url.isEmpty()) return
+        ws = client.newWebSocket(Request.Builder().url(url).build(), Listener())
+    }
+
+    @Synchronized
+    fun disconnect() {
+        wanted = false
+        pending = null
+        lastSentAt = 0L
+        handler.removeCallbacks(retry)
+        drop()
+    }
+
+    @Synchronized
+    fun send(loc: LocationData) {
+        if (isAuthenticated && ws?.send(json(loc)) == true) {
+            lastSentAt = SystemClock.elapsedRealtime()
+            pending = null
+        } else {
+            pending = loc
         }
-        ws?.close(1001, "Reconnecting")
+    }
+
+    /** True when a position has gone to the server in the last half minute. */
+    @Synchronized
+    fun isSharing(): Boolean =
+        isAuthenticated && lastSentAt > 0 && SystemClock.elapsedRealtime() - lastSentAt < RECENT_MS
+
+    private fun drop() {
+        ws?.cancel()
         ws = null
+        isAuthenticated = false
+    }
 
-        Log.d(TAG, "Connecting to $url")
+    private fun retryIn(delayMs: Long) {
+        handler.removeCallbacks(retry)
+        if (wanted) handler.postDelayed(retry, delayMs)
+    }
 
-        val request = Request.Builder()
-            .url(url)
-            .build()
+    private fun backOff() {
+        retryIn((1_000L shl attempts.coerceAtMost(5)).coerceAtMost(MAX_DELAY_MS))
+        attempts++
+    }
 
-        ws = client.newWebSocket(request, object : WebSocketListener() {
+    private fun json(loc: LocationData): String = JSONObject().apply {
+        put("latitude", loc.latitude)
+        put("longitude", loc.longitude)
+        loc.accuracy?.let { put("accuracy", it.toDouble()) }
+        loc.bearing?.let { put("bearing", it.toDouble()) }
+        loc.speed?.let { put("speed", it.toDouble()) }
+        // A duration, so a wrong phone clock cannot make the point look old or new.
+        val age = (SystemClock.elapsedRealtime() - loc.capturedAt) / 1000
+        if (age > 0) put("ageSeconds", age)
+    }.toString()
 
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                Log.d(TAG, "WebSocket OPEN — sending auth")
-                isConnected = true
-                reconnectAttempts = 0
-                isAuthenticated = false
-                webSocket.send(authToken)
-            }
+    /** Every callback first checks that it belongs to the current socket, not a dropped one. */
+    private class Listener : WebSocketListener() {
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.v(TAG, "WS message: $text")
-                if (!isAuthenticated && "AUTH_OK" == text) {
+        override fun onOpen(webSocket: WebSocket, response: Response) = synchronized(WebSocketManager) {
+            if (webSocket !== ws) return@synchronized
+            webSocket.send(authToken)
+            Unit
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) = synchronized(WebSocketManager) {
+            if (webSocket !== ws) return@synchronized
+            when {
+                text == "AUTH_OK" -> {
                     isAuthenticated = true
-                    Log.d(TAG, "Auth OK")
-                    drainQueue()
-                    return
+                    attempts = 0
+                    pending?.let { send(it) }
                 }
-                // Handle GPS config from backend
-                if (text.startsWith("{\"type\":\"GPS_CONFIG\"")) {
+                // Refused: an expired token or a suspended driver. Wait before trying again.
+                text.startsWith("ERROR:") && !text.startsWith("ERROR:Invalid") -> {
+                    Log.w(TAG, "Server refused: $text")
+                    drop()
+                    retryIn(MAX_DELAY_MS)
+                }
+                text.startsWith("{\"type\":\"GPS_CONFIG\"") -> {
                     try {
-                        val json = JSONObject(text)
-                        val gpsIntervalMs = json.getLong("gpsIntervalMs")
-                        val minAccuracy = json.optInt("minAccuracy", 10)
-                        NativeLocationService.updateGpsConfig(gpsIntervalMs, minAccuracy)
-                        Log.d(TAG, "GPS config applied: interval=${gpsIntervalMs}ms, accuracy=$minAccuracy")
+                        val config = JSONObject(text)
+                        val interval = config.getLong("gpsIntervalMs")
+                        val accuracy = config.optInt("minAccuracy", 10)
+                        onGpsConfig?.let { apply -> handler.post { apply(interval, accuracy) } }
                     } catch (e: Exception) {
-                        Log.e(TAG, "Failed to parse GPS config: ${e.message}")
+                        Log.e(TAG, "Bad GPS config: ${e.message}")
                     }
                 }
             }
-
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                Log.d(TAG, "WS closing: $code $reason")
-                webSocket.close(1000, null)
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                Log.d(TAG, "WS CLOSED: $code $reason")
-                isConnected = false
-                isAuthenticated = false
-                scheduleReconnect()
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.e(TAG, "WS FAILURE: ${t.message}")
-                isConnected = false
-                isAuthenticated = false
-                scheduleReconnect()
-            }
-        })
-    }
-
-    fun send(loc: LocationData) {
-        if (!isConnected) {
-            appContext?.let { LocationQueue.enqueue(it, loc) }
-            Log.d(TAG, "WS not connected — queued")
-            return
-        }
-        if (!isAuthenticated) {
-            appContext?.let { LocationQueue.enqueue(it, loc) }
-            Log.d(TAG, "WS not authed — queued")
-            return
+            Unit
         }
 
-        val json = JSONObject().apply {
-            put("latitude", loc.latitude)
-            put("longitude", loc.longitude)
-            loc.accuracy?.let { put("accuracy", it.toDouble()) }
-            loc.bearing?.let { put("bearing", it.toDouble()) }
-            loc.speed?.let { put("speed", it.toDouble()) }
-            loc.altitude?.let { put("altitude", it) }
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
         }
 
-        val sent = ws?.send(json.toString()) == true
-        if (sent) {
-            Log.v(TAG, "WS sent: ${loc.latitude}, ${loc.longitude}")
-        } else {
-            appContext?.let { LocationQueue.enqueue(it, loc) }
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket, "$code $reason")
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
+            lost(webSocket, t.message ?: "failed")
+
+        private fun lost(webSocket: WebSocket, why: String) = synchronized(WebSocketManager) {
+            if (webSocket !== ws) return@synchronized
+            Log.d(TAG, "Connection lost: $why")
+            ws = null
+            isAuthenticated = false
+            backOff()
         }
-    }
-
-    fun disconnect() {
-        isConnected = false
-        isAuthenticated = false
-        reconnectAttempts = Int.MAX_VALUE
-        ws?.close(1000, "Client disconnect")
-        ws = null
-        Log.d(TAG, "Disconnected")
-    }
-
-    fun isConnected(): Boolean = isConnected && isAuthenticated
-
-    private fun scheduleReconnect() {
-        if (reconnectAttempts >= 100) {
-            Log.w(TAG, "Max reconnect attempts")
-            return
-        }
-
-        val delay = (baseDelay * (1 shl reconnectAttempts.coerceAtMost(5))).coerceAtMost(maxReconnectDelay)
-        reconnectAttempts++
-
-        mainHandler.postDelayed({
-            if (!isConnected) {
-                connect()
-            }
-        }, delay)
-    }
-
-    private fun drainQueue() {
-        val ctx = appContext ?: return
-        Thread {
-            val pending = LocationQueue.dequeueAll(ctx)
-            if (pending.isEmpty()) return@Thread
-
-            for (loc in pending) {
-                if (!isConnected || !isAuthenticated) break
-                val json = JSONObject().apply {
-                    put("latitude", loc.latitude)
-                    put("longitude", loc.longitude)
-                    loc.accuracy?.let { put("accuracy", it.toDouble()) }
-                    loc.bearing?.let { put("bearing", it.toDouble()) }
-                    loc.speed?.let { put("speed", it.toDouble()) }
-                    loc.altitude?.let { put("altitude", it) }
-                }
-                ws?.send(json.toString())
-                Thread.sleep(300)
-            }
-            Log.d(TAG, "Queue drained")
-        }.start()
-    }
-
-    fun reconnect() {
-        Log.d(TAG, "Manual reconnect")
-        isConnected = false
-        isAuthenticated = false
-        ws?.close(1001, "Manual reconnect")
-        ws = null
-        reconnectAttempts = 0
-        connect()
     }
 }

@@ -18,7 +18,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.ebee.location.R
 import com.google.android.gms.location.*
-import kotlinx.coroutines.*
 import java.util.concurrent.TimeUnit
 
 class NativeLocationService : Service() {
@@ -29,14 +28,17 @@ class NativeLocationService : Service() {
         private const val NOTIFICATION_ID = 2001
 
         const val ACTION_START = "com.ebee.driver.location.START"
-        const val ACTION_STOP = "com.ebee.driver.location.STOP"
 
         const val EXTRA_API_URL = "api_url"
         const val EXTRA_WS_URL = "ws_url"
         const val EXTRA_AUTH_TOKEN = "auth_token"
         const val EXTRA_DRIVER_ID = "driver_id"
 
-        private const val WORK_NAME = "location-watchdog"
+        const val WORK_NAME = "location-watchdog"
+
+        // A fix worse than this is passed over while a better one is recent.
+        private const val POOR_ACCURACY_M = 50
+        private const val BETTER_FIX_WAIT_MS = 10_000L
 
         @Volatile
         private var isRunning = false
@@ -69,8 +71,8 @@ class NativeLocationService : Service() {
     private var wsUrl: String = "wss://ebee.lk/ws"
     private var authToken: String = ""
     private var driverId: String = ""
-
-    private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var lastGoodFixAt = 0L
+    private var shownText = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -80,19 +82,12 @@ class NativeLocationService : Service() {
         acquireWakeLock()
         scheduleWorkManager()
         AlarmReceiver.scheduleNext(this)
-        WebSocketManager.setContext(applicationContext)
+        WebSocketManager.onGpsConfig = ::applyGpsConfig
         Log.d(TAG, "Service created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> {
-                Log.d(TAG, "STOP action")
-                stopAll()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-                return START_NOT_STICKY
-            }
             ACTION_START -> {
                 // The alarm and watchdog restarts send no extras, so begin from what was saved.
                 readFromPrefs()
@@ -106,7 +101,7 @@ class NativeLocationService : Service() {
                 if (isRunning) {
                     // Already tracking: this is a new token. Use it for the next connection without
                     // registering a second set of location updates.
-                    WebSocketManager.configure(wsUrl, authToken, driverId)
+                    WebSocketManager.configure(wsUrl, authToken)
                     WebSocketManager.connect()
                 } else {
                     startTracking()
@@ -140,26 +135,30 @@ class NativeLocationService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // The watchdogs are left in place: if Android ended the service, they bring it back.
     override fun onDestroy() {
         super.onDestroy()
-        stopAll()
-    }
-
-    private fun stopAll() {
         isRunning = false
         Log.d(TAG, "Stopping")
-        try {
-            if (::locationCallback.isInitialized) {
-                fusedLocationClient.removeLocationUpdates(locationCallback)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error removing updates: ${e.message}")
-        }
+        WebSocketManager.onGpsConfig = null
+        removeLocationUpdates()
+        WebSocketManager.disconnect()
         releaseWakeLock()
-        serviceScope.cancel()
-        try {
-            WorkManager.getInstance(this).cancelUniqueWork(WORK_NAME)
-        } catch (e: Exception) {}
+    }
+
+    private fun removeLocationUpdates() {
+        if (::locationCallback.isInitialized) {
+            fusedLocationClient.removeLocationUpdates(locationCallback)
+        }
+    }
+
+    private fun applyGpsConfig(intervalMs: Long, accuracy: Int) {
+        val previous = gpsIntervalMs
+        updateGpsConfig(intervalMs, accuracy)
+        if (isRunning && gpsIntervalMs != previous) {
+            removeLocationUpdates()
+            startLocationUpdates()
+        }
     }
 
     private fun startTracking() {
@@ -172,8 +171,7 @@ class NativeLocationService : Service() {
 
         isRunning = true
 
-        WebSocketManager.configure(wsUrl, authToken, driverId)
-        WebSocketManager.setContext(applicationContext)
+        WebSocketManager.configure(wsUrl, authToken)
         WebSocketManager.connect()
 
         startLocationUpdates()
@@ -207,7 +205,8 @@ class NativeLocationService : Service() {
                         bearing = if (location.hasBearing()) location.bearing else null,
                         speed = if (location.hasSpeed()) location.speed else null,
                         altitude = if (location.hasAltitude()) location.altitude else null,
-                        timestamp = System.currentTimeMillis()
+                        timestamp = System.currentTimeMillis(),
+                        capturedAt = location.elapsedRealtimeNanos / 1_000_000
                     )
                     lastLocation = loc
                     handleLocation(loc)
@@ -219,44 +218,20 @@ class NativeLocationService : Service() {
             }
         }
 
-            // PendingIntent for when service is killed and restarted by AlarmReceiver/WorkManager
-            val pendingIntent = PendingIntent.getBroadcast(
-                this, 0,
-                Intent(this, LocationReceiver::class.java).apply {
-                    action = LocationReceiver.ACTION_LOCATION_UPDATE
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            )
-
-            try {
-                // In-process callback (primary — fastest)
-                fusedLocationClient.requestLocationUpdates(
-                    locationRequest,
-                    locationCallback,
-                    mainLooper
-                )
-                // PendingIntent broadcast (backup — fires if service process was killed)
-                fusedLocationClient.requestLocationUpdates(
-                    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, interval)
-                        .setMinUpdateIntervalMillis(interval)
-                        .build(),
-                    pendingIntent
-                )
-                Log.d(TAG, "FusedLocationProvider started (1s interval, callback + pendingIntent)")
+        try {
+            fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, mainLooper)
+            Log.d(TAG, "Location updates started (every ${interval}ms)")
         } catch (e: Exception) {
             Log.e(TAG, "Error requesting location updates: ${e.message}")
         }
     }
 
     private fun handleLocation(loc: LocationData) {
-        // Send immediately via WebSocket
-        if (WebSocketManager.isConnected()) {
-            WebSocketManager.send(loc)
-        } else {
-            // Queue to persistent storage — will be drained on reconnect
-            LocationQueue.enqueue(this, loc)
-            Log.d(TAG, "WS not connected — queued (size: ${LocationQueue.size(this)})")
-        }
+        val limit = maxOf(minAccuracy, POOR_ACCURACY_M)
+        val poor = loc.accuracy != null && loc.accuracy > limit
+        if (poor && loc.capturedAt - lastGoodFixAt < BETTER_FIX_WAIT_MS) return
+        if (!poor) lastGoodFixAt = loc.capturedAt
+        WebSocketManager.send(loc)
         updateNotification()
     }
 
@@ -277,10 +252,10 @@ class NativeLocationService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Driver Location",
+                "Location sharing",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "eBee Go driver location tracking"
+                description = "Shown while your location is shared on a trip"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
@@ -300,25 +275,9 @@ class NativeLocationService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val stopIntent = Intent(this, NativeLocationService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPending = PendingIntent.getService(
-            this, 1, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val lastLoc = lastLocation
-        val bodyText = if (lastLoc != null) {
-            val wsStatus = if (WebSocketManager.isConnected()) "●" else "○"
-            "$wsStatus ${String.format("%.5f", lastLoc.latitude)}, ${String.format("%.5f", lastLoc.longitude)}"
-        } else {
-            "Starting..."
-        }
-
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("eBee Go — Live Location")
-            .setContentText(bodyText)
+            .setContentTitle("eBee Go")
+            .setContentText(statusText())
             .setSmallIcon(R.drawable.ic_location)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -326,11 +285,16 @@ class NativeLocationService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setContentIntent(openPending)
-            .addAction(0, "Stop", stopPending)
             .build()
     }
 
+    private fun statusText() =
+        if (WebSocketManager.isSharing()) "Sharing your location" else "Waiting for signal"
+
     private fun updateNotification() {
+        val text = statusText()
+        if (text == shownText) return
+        shownText = text
         try {
             notificationManager?.notify(NOTIFICATION_ID, buildNotification())
         } catch (e: Exception) {
