@@ -3,13 +3,14 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Screen from '../../../shared/components/Screen';
+import Button from '../../../shared/components/Button';
 import Mascot, { Mood } from '../../../shared/components/Mascot';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
 import { Card, Link, Muted, Row, Segments, Title } from '../../../shared/components/ui';
 import type { DriverDelivery } from '../../../core/api/types';
 import { useTrip } from '../../trips/TripContext';
-import { owedBy, plural, summarise } from '../../trips/summary';
+import { owedBy, summarise } from '../../trips/summary';
 import { splitAddress } from '../../deliveries/address';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts } from '../../../shared/theme';
@@ -45,7 +46,7 @@ export default function DashboardScreen() {
         <Card tint="yellow" style={styles.emptyHero}>
           <Mascot mood="sleepy" height={150} />
           <Title style={{ marginTop: 14, textAlign: 'center' }}>No trip yet</Title>
-          <Muted style={{ textAlign: 'center' }}>The office will add your next one.</Muted>
+          <Muted style={{ textAlign: 'center' }}>The office will start your next one.</Muted>
         </Card>
         {lastTrip && (
           <Section title={`Your last trip · ${lastTrip.name}`}>
@@ -53,18 +54,6 @@ export default function DashboardScreen() {
             <Line label="Failed" value={`${lastTrip.failed}`} />
             {lastTrip.km != null && <Line label="Distance" value={`${lastTrip.km} km`} />}
           </Section>
-        )}
-      </>
-    );
-  } else if (trip.status === 'PLANNED') {
-    const count = trip.orderCount || 0;
-    const owed = trip.outstandingAmount || 0;
-    body = (
-      <>
-        <Hero heading={'Your trip\nis ready'} mood="happy" done={0} total={count || 1}
-          collect={owed} caption={count ? `${plural(count, 'delivery')} · Start it from the Trip tab` : 'Start it from the Trip tab'} />
-        {!!trip.notes && (
-          <Card><Muted>From the office</Muted><Text style={styles.note}>{trip.notes}</Text></Card>
         )}
       </>
     );
@@ -77,6 +66,19 @@ export default function DashboardScreen() {
           <Line label="Trip expenses" value={spent > 0 ? `LKR ${formatAmount(spent)}` : 'None added'} />
           <Line label="Distance" value="Add when finishing" />
         </Section>
+      </>
+    );
+  } else if (s.nothingLoaded) {
+    // One job and one mascot: the welcome card goes without its bee here.
+    body = (
+      <>
+        <Hero heading={`${s.left.length} to deliver`} done={s.done} total={s.total} collect={s.toCollect} />
+        <Card style={styles.load}>
+          <Mascot mood="parcel" height={170} />
+          <Title size={20} style={styles.loadTitle}>Load up your parcels</Title>
+          <Muted>{s.toLoad.length === 1 ? '1 order is waiting.' : `${s.toLoad.length} orders are waiting.`}</Muted>
+          <Button title="Load up" onPress={() => navigation.navigate('LoadUp')} style={styles.loadButton} />
+        </Card>
       </>
     );
   } else {
@@ -105,7 +107,7 @@ export default function DashboardScreen() {
 }
 
 function Hero({ heading, caption, mood, done, total, collect }: {
-  heading: string; caption?: string; mood: Mood; done: number; total: number;
+  heading: string; caption?: string; mood?: Mood; done: number; total: number;
   /** Cash still to be collected; left out when there is none. */
   collect?: number;
 }) {
@@ -116,7 +118,7 @@ function Hero({ heading, caption, mood, done, total, collect }: {
           <Title size={28}>{heading}</Title>
           {!!collect && <Text style={styles.collect}>LKR {formatAmount(collect)} to collect</Text>}
         </View>
-        <Mascot mood={mood} height={92} />
+        {!!mood && <Mascot mood={mood} height={92} />}
       </View>
       <View style={{ marginTop: 14 }}><Segments done={done} total={total} /></View>
       {!!caption && <Muted style={{ fontSize: 13, marginTop: 8 }}>{caption}</Muted>}
@@ -170,7 +172,9 @@ const styles = StyleSheet.create({
   compactTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   collect: { fontFamily: fonts.medium, fontSize: 15, color: colors.textPrimary, marginTop: 8 },
   emptyHero: { alignItems: 'center', paddingVertical: 34, marginTop: 8 },
-  note: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, marginTop: 2 },
+  load: { marginTop: 16, alignItems: 'center' },
+  loadTitle: { marginTop: 8, textAlign: 'center' },
+  loadButton: { alignSelf: 'stretch', marginTop: 14 },
   orders: { marginTop: 16, paddingTop: 16, paddingBottom: 0, paddingHorizontal: 16 },
   viewAll: { alignSelf: 'flex-end' },
   ordersTitle: { fontFamily: fonts.title, fontSize: 18, color: colors.textPrimary },

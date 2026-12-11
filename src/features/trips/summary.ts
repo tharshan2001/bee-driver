@@ -10,6 +10,7 @@ export function summarise(deliveries: DriverDelivery[]) {
   const delivered = deliveries.filter((d) => statusOf(d) === 'DELIVERED');
   const failed = deliveries.filter((d) => statusOf(d).startsWith('FAILED'));
   const left = deliveries.filter((d) => !delivered.includes(d) && !failed.includes(d));
+  const toLoad = left.filter((d) => statusOf(d) === 'ASSIGNED');
   return {
     delivered,
     failed,
@@ -17,7 +18,9 @@ export function summarise(deliveries: DriverDelivery[]) {
     done: delivered.length + failed.length,
     total: deliveries.length,
     toCollect: left.reduce((sum, d) => sum + owedBy(d), 0),
-    toLoad: left.filter((d) => statusOf(d) === 'ASSIGNED'),
+    toLoad,
+    /** Nothing has left yet: loading up is the only job. */
+    nothingLoaded: left.length > 0 && delivered.length + failed.length === 0 && toLoad.length === left.length,
     onWay: left.find((d) => statusOf(d) === 'IN_TRANSIT'),
   };
 }
