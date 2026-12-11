@@ -1,5 +1,6 @@
 package com.ebee.driver.location
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -18,6 +19,13 @@ class LocationModule(reactContext: ReactApplicationContext) :
     private val prefs = reactApplicationContext.getSharedPreferences("location_prefs", Context.MODE_PRIVATE)
 
     override fun getName(): String = NAME
+
+    /** True when the phone is set to stop this app once it leaves the screen. */
+    @ReactMethod
+    fun isBackgroundRestricted(promise: Promise) {
+        val activity = reactApplicationContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        promise.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && activity.isBackgroundRestricted)
+    }
 
     @ReactMethod
     fun start(authToken: String, apiUrl: String, wsUrl: String, promise: Promise) {
