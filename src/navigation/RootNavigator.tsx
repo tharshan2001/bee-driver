@@ -7,6 +7,7 @@ import SetPasswordScreen from '../features/auth/screens/SetPasswordScreen';
 import ForgotPasswordScreen from '../features/auth/screens/ForgotPasswordScreen';
 import SplashScreen from '../features/splash/screens/SplashScreen';
 import AppNavigator from './AppNavigator';
+import AgentNavigator from './AgentNavigator';
 
 type RootParamList = {
   Splash: undefined;
@@ -18,14 +19,17 @@ type RootParamList = {
 
 const RootStack = createNativeStackNavigator<RootParamList>();
 
-function navigateToDelivery(orderId: string, navigationRef: React.RefObject<NavigationContainerRef<RootParamList> | null>) {
+function navigateToOrder(orderId: string, screen: 'DeliveryDetail' | 'AgentOrder', navigationRef: React.RefObject<NavigationContainerRef<RootParamList> | null>) {
   const nav = navigationRef.current;
   if (!nav) return;
-  nav.navigate('App' as any, { screen: 'DeliveryDetail', params: { orderId } });
+  nav.navigate('App' as any, { screen, params: { orderId } });
 }
 
 export default function RootNavigator() {
-  const { isAuthenticated, mustChangePassword, registerFcmNavigationHandler } = useAuth();
+  const { isAuthenticated, mustChangePassword, role, userId, registerFcmNavigationHandler } = useAuth();
+  // The tap handler outlives renders, so it reads the role from here.
+  const screenRef = useRef<'DeliveryDetail' | 'AgentOrder'>('DeliveryDetail');
+  screenRef.current = role === 'AGENT' ? 'AgentOrder' : 'DeliveryDetail';
   const navigationRef = useRef<NavigationContainerRef<RootParamList>>(null);
   const pendingScreenRef = useRef<{ name: string; orderId: string } | null>(null);
   const isAuthenticatedRef = useRef(isAuthenticated);
@@ -37,9 +41,9 @@ export default function RootNavigator() {
   useEffect(() => {
     const unregister = registerFcmNavigationHandler((orderId, isAuth) => {
       if (isAuth) {
-        navigateToDelivery(orderId, navigationRef);
+        navigateToOrder(orderId, screenRef.current, navigationRef);
       } else {
-        pendingScreenRef.current = { name: 'DeliveryDetail', orderId };
+        pendingScreenRef.current = { name: screenRef.current, orderId };
       }
     });
     return unregister;
@@ -49,7 +53,7 @@ export default function RootNavigator() {
     if (isAuthenticated && pendingScreenRef.current) {
       const pending = pendingScreenRef.current;
       pendingScreenRef.current = null;
-      setTimeout(() => navigateToDelivery(pending.orderId, navigationRef), 600);
+      setTimeout(() => navigateToOrder(pending.orderId, screenRef.current, navigationRef), 600);
     }
   }, [isAuthenticated]);
 
@@ -62,7 +66,9 @@ export default function RootNavigator() {
           mustChangePassword ? (
             <RootStack.Screen name="SetPassword" component={SetPasswordScreen} />
           ) : (
-            <RootStack.Screen name="App" component={AppNavigator} />
+            <RootStack.Screen name="App">
+              {() => (role === 'AGENT' ? <AgentNavigator userId={userId!} /> : <AppNavigator />)}
+            </RootStack.Screen>
           )
         ) : (
           <RootStack.Screen

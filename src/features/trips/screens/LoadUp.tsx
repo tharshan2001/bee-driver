@@ -8,7 +8,7 @@ import { haptics } from '../../../shared/haptics';
 import { colors } from '../../../shared/theme';
 import type { DriverDelivery } from '../../../core/api/types';
 import { useTrip } from '../TripContext';
-import { areaOf, plural } from '../summary';
+import { areaOf, plural, parcelOf } from '../summary';
 
 /** The list to check against what goes into the vehicle. */
 export function LoadList({ orders }: { orders: DriverDelivery[] }) {
@@ -18,7 +18,7 @@ export function LoadList({ orders }: { orders: DriverDelivery[] }) {
       <Muted>Swipe once when everything is in.</Muted>
       <View style={{ marginTop: 8 }}>
         {orders.map((o, i) => (
-          <Row key={o.orderId} title={o.customer.name} sub={areaOf(o)} last={i === orders.length - 1} />
+          <Row key={o.orderId} title={o.customer.name} sub={`${areaOf(o)}\n${parcelOf(o)}`} last={i === orders.length - 1} />
         ))}
       </View>
     </>

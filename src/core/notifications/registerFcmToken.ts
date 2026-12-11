@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import messaging from '@react-native-firebase/messaging';
 import api from '../api/client';
 
-export async function registerFcmToken(): Promise<void> {
+export async function registerFcmToken(role: 'DRIVER' | 'AGENT' = 'DRIVER'): Promise<void> {
   try {
     if (Platform.OS === 'android' && Platform.Version >= 33) {
       const authStatus = await messaging().requestPermission();
@@ -16,7 +16,7 @@ export async function registerFcmToken(): Promise<void> {
 
     const fcmToken = await messaging().getToken();
     if (fcmToken) {
-      await api.post('/driver/device-token', { fcmToken });
+      await api.post(role === 'AGENT' ? '/agents/me/device-token' : '/driver/device-token', { fcmToken });
       if (__DEV__) console.log('[FCM] Token registered:', fcmToken.substring(0, 30) + '...');
     }
   } catch (e) {

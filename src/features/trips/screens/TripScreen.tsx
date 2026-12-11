@@ -7,13 +7,13 @@ import Button from '../../../shared/components/Button';
 import Touchable from '../../../shared/components/Touchable';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
-import { Chips, Link, Muted, Notice, Row } from '../../../shared/components/ui';
+import { Chips, Link, Muted, Title, Notice, Row } from '../../../shared/components/ui';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts, radius } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { splitAddress } from '../../deliveries/address';
 import { useTrip } from '../TripContext';
-import { owedBy, plural, statusOf, summarise } from '../summary';
+import { owedBy, plural, statusOf, summarise, parcelOf } from '../summary';
 
 /** The round itself: work through it, then finish it. */
 export default function TripScreen() {
@@ -45,6 +45,13 @@ export default function TripScreen() {
   }
 
   const s = summarise(deliveries);
+  if (s.total === 0) {
+    return (
+      <Screen tab refreshControl={pulling}>
+        <Notice mood="calm" title="No orders yet" sub="The office adds them to your trip." />
+      </Screen>
+    );
+  }
   if (s.nothingLoaded) {
     return (
       <Screen tab refreshControl={pulling}>
@@ -69,6 +76,7 @@ export default function TripScreen() {
     <Screen tab refreshControl={pulling}
       footer={finished ? <Button title="Finish trip" onPress={() => navigation.navigate('FinishTrip')} /> : null}
       header={<>
+        <Title style={styles.title}>Trip</Title>
         <View style={styles.search}>
           <Ionicons name="search" size={18} color={colors.textTertiary} />
           <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} returnKeyType="search"
@@ -106,10 +114,10 @@ export default function TripScreen() {
           const amount = delivered || failed ? d.orderInfo.total : owedBy(d);
           return (
             <Row key={d.orderId} title={d.customer.name} last={i === found.length - 1}
-              sub={[street, area].filter((p, n, parts) => p && parts.indexOf(p) === n).join(', ')}
+              sub={`${[street, area].filter((p, n, parts) => p && parts.indexOf(p) === n).join(', ')}\n${parcelOf(d)}`}
               tag={delivered ? 'Delivered' : failed ? 'Failed' : statusOf(d) === 'IN_TRANSIT' ? 'On the way' : undefined}
               tagColor={delivered ? colors.success : failed ? colors.danger : undefined}
-              right={amount > 0 ? formatAmount(amount) : 'Paid'}
+              right={amount > 0 ? `LKR ${formatAmount(amount)}` : 'Paid'}
               onPress={() => open(d.orderId)} />
           );
         })}
@@ -120,6 +128,7 @@ export default function TripScreen() {
 
 const styles = StyleSheet.create({
   list: { marginTop: 8 },
+  title: { marginBottom: 12 },
   filters: { marginTop: 12 },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 16,

@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { useTrip } from '../features/trips/TripContext';
 import { colors, fonts } from '../shared/theme';
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -15,13 +14,15 @@ const ICONS: Record<string, [Icon, Icon]> = {
   Expenses: ['wallet', 'wallet-outline'],
   Alerts: ['notifications', 'notifications-outline'],
   Profile: ['person', 'person-outline'],
+  Shop: ['storefront', 'storefront-outline'],
+  Orders: ['receipt', 'receipt-outline'],
+  Earnings: ['card', 'card-outline'],
 };
 
 /** A floating capsule. The yellow pill with the label slides to the open tab. */
-export default function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
+export default function FloatingTabBar({ state, navigation, unread = 0 }: BottomTabBarProps & { unread?: number }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const { unread } = useTrip();
   const [layouts, setLayouts] = useState<Record<number, LayoutRectangle>>({});
   const x = useSharedValue(0);
   const width = useSharedValue(0);
@@ -46,7 +47,7 @@ export default function FloatingTabBar({ state, navigation }: BottomTabBarProps)
           return (
             <Pressable
               key={route.key}
-              style={[styles.item, on && styles.itemOn]}
+              style={styles.item}
               onLayout={(e) => {
                 const layout = e.nativeEvent.layout;
                 setLayouts((prev) => ({ ...prev, [i]: layout }));
@@ -63,7 +64,7 @@ export default function FloatingTabBar({ state, navigation }: BottomTabBarProps)
                 <Ionicons name={on ? filled : outline} size={23} color={on ? colors.textPrimary : colors.textTertiary} />
                 {route.name === 'Alerts' && unread > 0 && !on && <View style={styles.dot} />}
               </View>
-              {on && <Text style={styles.label}>{route.name}</Text>}
+              <Text style={[styles.label, !on && styles.off]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{route.name}</Text>
             </Pressable>
           );
         })}
@@ -79,9 +80,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator, boxShadow: '0px 8px 28px rgba(0,0,0,0.14)',
   },
   pill: { position: 'absolute', top: 6, left: 0, height: 50, borderRadius: 30, backgroundColor: colors.primary },
-  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, minWidth: 56 },
-  itemOn: { paddingHorizontal: 20 },
-  label: { fontFamily: fonts.medium, fontSize: 14, color: colors.textPrimary },
+  // Every tab is named, so five must fit a narrow phone.
+  item: { alignItems: 'center', justifyContent: 'center', gap: 1, height: 50, minWidth: 66, paddingHorizontal: 4 },
+  off: { color: colors.textTertiary },
+  label: { fontFamily: fonts.medium, fontSize: 12, color: colors.textPrimary },
   dot: {
     position: 'absolute', right: -3, top: -1, width: 11, height: 11, borderRadius: 6,
     backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.elevated,

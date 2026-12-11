@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { getTokens, clearTokens, saveTokens, saveDriverId, getDriverId, saveAvailability, getAvailability } from '../core/storage/storage';
+import { getTokens, clearTokens, saveTokens, saveDriverId, getDriverId, saveAvailability, getAvailability, saveAccount, getAccount } from '../core/storage/storage';
 import api, { onAuthExpired, isSessionRejected } from '../core/api/client';
 import type { LoginResponse } from '../core/api/types';
 import { stopNativeLocation } from '../features/location/services/NativeLocationModule';
@@ -8,10 +8,40 @@ import PermissionPrompts from '../features/permissions/PermissionPrompts';
 import { registerFcmToken } from '../core/notifications/registerFcmToken';
 import messaging from '@react-native-firebase/messaging';
 
+/** The two kinds of account that can use the app. */
+export type Role = 'DRIVER' | 'AGENT';
+
+const SIGNED_OUT = {
+  isLoading: false, isAuthenticated: false, driverId: null, role: null, userId: null,
+  availability: false, mustChangePassword: false,
+};
+
+/** What to keep from a sign-in answer; nothing if this account has no screens here. */
+function accountFrom(data: (LoginResponse & { role?: string; userId?: string }) | undefined) {
+  if (data?.role === 'AGENT' && data.userId) {
+    return { role: 'AGENT' as Role, userId: data.userId, driverId: null, availability: false };
+  }
+  if (data?.driverId) {
+    return { role: 'DRIVER' as Role, userId: data.userId ?? null, driverId: data.driverId, availability: data.availability };
+  }
+  return null;
+}
+
+async function remember(data: LoginResponse, account: NonNullable<ReturnType<typeof accountFrom>>) {
+  await saveTokens(data.token, data.refreshToken);
+  await saveAccount(account.role, account.userId ?? '');
+  if (account.driverId) {
+    await saveDriverId(account.driverId);
+    await saveAvailability(account.availability);
+  }
+}
+
 interface AuthState {
   isLoading: boolean;
   isAuthenticated: boolean;
   driverId: string | null;
+  role: Role | null;
+  userId: string | null;
   availability: boolean;
   mustChangePassword: boolean;
 }
@@ -35,6 +65,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading: true,
     isAuthenticated: false,
     driverId: null,
+    role: null,
+    userId: null,
     availability: false,
     mustChangePassword: false,
   });
@@ -48,9 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     checkAuth();
-    const unsub = onAuthExpired(() => {
-      setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, mustChangePassword: false });
-    });
+    const unsub = onAuthExpired(() => setState(SIGNED_OUT));
     return unsub;
   }, []);
 
@@ -63,33 +93,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             refreshToken: tokens.refreshToken,
           });
           const data = response.data?.data as LoginResponse;
-          if (data?.driverId) {
-            await saveTokens(data.token, data.refreshToken);
-            await saveDriverId(data.driverId);
-            await saveAvailability(data.availability);
-            setState((prev) => ({
-              ...prev,
-              isLoading: false,
-              isAuthenticated: true,
-              driverId: data.driverId,
-              availability: data.availability,
-              mustChangePassword: data.mustChangePassword ?? false,
-            }));
-            registerFcmToken();
+          const account = accountFrom(data);
+          if (account) {
+            await remember(data, account);
+            setState({ ...account, isLoading: false, isAuthenticated: true, mustChangePassword: data.mustChangePassword ?? false });
+            registerFcmToken(account.role);
             setupFcmDeepLinking();
             return;
           }
-          await clearTokens(); // not a driver account
+          await clearTokens(); // no screens here for this kind of account
         } catch (error) {
           if (isSessionRejected(error)) {
             await clearTokens();
           } else {
             // Offline or server down: stay signed in with what was saved last time.
             const driverId = await getDriverId();
-            if (driverId) {
+            const saved = await getAccount();
+            // Sessions from before roles were saved have only a driver id.
+            const role: Role | null = saved.role ?? (driverId ? 'DRIVER' : null);
+            if (role === 'AGENT' ? saved.userId : driverId) {
               const availability = await getAvailability();
-              setState((prev) => ({ ...prev, isLoading: false, isAuthenticated: true, driverId, availability }));
-              registerFcmToken();
+              setState((prev) => ({ ...prev, isLoading: false, isAuthenticated: true, role, userId: saved.userId, driverId, availability }));
+              registerFcmToken(role!);
               setupFcmDeepLinking();
               return;
             }
@@ -97,40 +122,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {}
-    setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, mustChangePassword: false });
+    setState(SIGNED_OUT);
   }
 
   const login = useCallback(async (email: string, password: string) => {
     if (__DEV__) console.log('[Auth] Login attempt:', email);
-    // role: the server refuses accounts that aren't drivers.
-    const response = await api.post('/auth/login', { email, password, role: 'DRIVER' });
-    if (__DEV__) console.log('[Auth] Login response:', JSON.stringify(response.data));
+    const response = await api.post('/auth/login', { email, password });
     const data = response.data?.data as LoginResponse;
     if (!data) throw new Error('Login failed: no data in response');
-    if (!data.driverId) throw new Error("This account can't use eBee Go.");
+    const account = accountFrom(data);
+    if (!account) throw new Error("This account can't use eBee Go.");
 
-    await saveTokens(data.token, data.refreshToken);
-    await saveDriverId(data.driverId);
-    await saveAvailability(data.availability);
+    await remember(data, account);
+    setState({ ...account, isLoading: false, isAuthenticated: true, mustChangePassword: data.mustChangePassword ?? false });
 
-    setState((prev) => ({
-      ...prev,
-      isLoading: false,
-      isAuthenticated: true,
-      driverId: data.driverId,
-      availability: data.availability,
-      mustChangePassword: data.mustChangePassword ?? false,
-    }));
-    if (__DEV__) console.log('[Auth] Login successful, driverId:', data.driverId);
-
-    registerFcmToken();
+    registerFcmToken(account.role);
     setupFcmDeepLinking();
   }, []);
 
   const logout = useCallback(async () => {
     try { await api.post('/auth/logout'); } catch {}
     await clearTokens();
-    setState({ isLoading: false, isAuthenticated: false, driverId: null, availability: false, mustChangePassword: false });
+    setState(SIGNED_OUT);
   }, []);
 
   const setAvailability = useCallback(async (available: boolean) => {
@@ -163,6 +176,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const deliveryTypes = ['delivery_assigned', 'delivery_status', 'delivery_retry', 'delivery_failed', 'delivery_failed_permanent'];
     if (type && deliveryTypes.includes(type) && orderId) {
       return orderId;
+    }
+    // Agent pushes name the order as referenceId.
+    if (type && (type.startsWith('order_') || type === 'delivery_failed') && data.referenceId) {
+      return data.referenceId as string;
     }
     return null;
   }
@@ -198,7 +215,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ ...state, login, logout, updateAvailability, setAvailability, clearMustChangePassword, registerFcmNavigationHandler }}>
       {children}
-      <PermissionPrompts />
+      {/* Location and the like are only needed for deliveries. */}
+      {state.role !== 'AGENT' && <PermissionPrompts />}
     </AuthContext.Provider>
   );
 }

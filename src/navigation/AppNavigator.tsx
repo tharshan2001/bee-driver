@@ -1,11 +1,11 @@
 import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import DashboardScreen from '../features/dashboard/screens/DashboardScreen';
 import FloatingTabBar from './FloatingTabBar';
-import { TripProvider } from '../features/trips/TripContext';
+import { TripProvider, useTrip } from '../features/trips/TripContext';
 import TripScreen from '../features/trips/screens/TripScreen';
 import LoadUpScreen from '../features/trips/screens/LoadUpScreen';
 import FinishTripScreen from '../features/trips/screens/FinishTripScreen';
@@ -27,9 +27,14 @@ import type { RootStackParamList, TabParamList } from './types';
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+function DriverTabBar(props: BottomTabBarProps) {
+  const { unread } = useTrip();
+  return <FloatingTabBar {...props} unread={unread} />;
+}
+
 function MainTabs() {
   return (
-    <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
+    <Tab.Navigator tabBar={(props) => <DriverTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Trip" component={TripScreen} />
       <Tab.Screen name="Expenses" component={ExpensesScreen} />

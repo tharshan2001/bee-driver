@@ -1,11 +1,12 @@
 import React from 'react';
 import { RefreshControlProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Touchable from './Touchable';
 import { useKeyboardHeight } from '../useKeyboardHeight';
-import { colors, fonts, gutter } from '../theme';
+import { colors, fonts, gutter, type } from '../theme';
 
 interface Props {
   children: React.ReactNode;
@@ -20,10 +21,13 @@ interface Props {
   scroll?: boolean;
   refreshControl?: React.ReactElement<RefreshControlProps>;
   contentStyle?: StyleProp<ViewStyle>;
+  /** See-through, so the screen behind shows; `chrome` is then the fade for the back row and the pinned footer. */
+  bare?: boolean;
+  chrome?: StyleProp<ViewStyle>;
 }
 
 /** Every screen: a back row, scrolling content, and the main action pinned underneath. */
-export default function Screen({ children, back, header, footer, tab, scroll = true, refreshControl, contentStyle }: Props) {
+export default function Screen({ children, back, header, footer, tab, scroll = true, refreshControl, contentStyle, bare, chrome }: Props) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   // The app draws behind the keyboard, so make room for it ourselves.
@@ -31,31 +35,32 @@ export default function Screen({ children, back, header, footer, tab, scroll = t
   const bottom = keyboard || (tab ? 0 : insets.bottom);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: bottom }]}>
+    <View style={[styles.screen, bare && styles.bare, { paddingTop: insets.top, paddingBottom: bottom }]}>
       {back !== undefined && (
-        <Touchable style={styles.back} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
+        <Animated.View style={[{ alignSelf: 'flex-start' }, chrome]}><Touchable style={styles.back} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
           <Text style={styles.backText}>{back}</Text>
-        </Touchable>
+        </Touchable></Animated.View>
       )}
       {header ? <View style={styles.header}>{header}</View> : null}
       {scroll ? (
-        <ScrollView style={styles.screen} contentContainerStyle={[styles.content, !!header && styles.under, contentStyle]}
+        <ScrollView style={[styles.screen, bare && styles.bare]} contentContainerStyle={[styles.content, !!header && styles.under, contentStyle]}
           refreshControl={refreshControl} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.screen, styles.content, contentStyle]}>{children}</View>
+        <View style={[styles.screen, bare && styles.bare, styles.content, contentStyle]}>{children}</View>
       )}
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? <Animated.View style={[styles.footer, chrome]}>{footer}</Animated.View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  bare: { backgroundColor: 'transparent' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: gutter - 4, alignSelf: 'flex-start' },
-  backText: { fontFamily: fonts.medium, fontSize: 16, color: colors.textPrimary },
+  backText: { fontFamily: fonts.title, ...type.title, color: colors.textPrimary },
   content: { flexGrow: 1, paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 12 },
   header: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 4 },
   under: { paddingTop: 0 },

@@ -55,3 +55,16 @@ export const fonts = {
   body: 'IBMPlexSans_400Regular',
   medium: 'IBMPlexSans_500Medium',
 };
+
+/** The text sizes under a tab's large heading. Pick one of these rather than a new number. */
+export const type = {
+  caption: { fontSize: 13, lineHeight: 18 },
+  body: { fontSize: 15, lineHeight: 22 },
+  price: { fontSize: 16, lineHeight: 22 },
+  heading: { fontSize: 18, lineHeight: 24 },
+  title: { fontSize: 22, lineHeight: 28 },
+  amount: { fontSize: 22, lineHeight: 28 },
+};
+
+/** Digits of one width, so that prices and counts line up and do not shift as they change. */
+export const figures = { fontVariant: ['tabular-nums' as const] };

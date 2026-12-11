@@ -18,6 +18,18 @@ export type RootStackParamList = {
   AlertDetail: { alert: Alert };
   LiveLocation: undefined;
   ForgotPassword: undefined;
+  // Agent
+  Product: { product: import('../features/agent/api').Product; from?: { x: number; y: number; w: number; h: number } };
+  Cart: undefined;
+  PickCustomer: undefined;
+  Customers: undefined;
+  /** `browsing`: opened from the customer list, not while ordering. */
+  NewCustomer: { browsing?: boolean } | undefined;
+  ReviewOrder: undefined;
+  OrderPlaced: { id: string; number: string; customer: string };
+  AgentOrder: { orderId: string };
+  AgentAlerts: undefined;
+  Payouts: undefined;
 };
 
 export type TabParamList = {
@@ -26,6 +38,10 @@ export type TabParamList = {
   Expenses: undefined;
   Alerts: undefined;
   Profile: undefined;
+  // Agent
+  Shop: undefined;
+  Orders: undefined;
+  Earnings: undefined;
 };
 
 export type RootStackNav = NativeStackNavigationProp<RootStackParamList>;
