@@ -2,28 +2,22 @@ import React, { useCallback, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import api from '../../../core/api/client';
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
-import SwipeToConfirm from '../../../shared/components/SwipeToConfirm';
 import Touchable from '../../../shared/components/Touchable';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
-import { Amount, Card, Chips, Link, Muted, Notice, Row, Title } from '../../../shared/components/ui';
-import { useToast } from '../../../shared/context/ToastContext';
-import { haptics } from '../../../shared/haptics';
+import { Chips, Link, Muted, Notice, Row } from '../../../shared/components/ui';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts, radius } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { splitAddress } from '../../deliveries/address';
 import { useTrip } from '../TripContext';
 import { owedBy, plural, statusOf, summarise } from '../summary';
-import { LoadList, LoadSwipe } from './LoadUp';
 
-/** The round itself: start it, load up, work through it, finish it. */
+/** The round itself: work through it, then finish it. */
 export default function TripScreen() {
   const navigation = useNavigation<RootStackNav>();
-  const toast = useToast();
   const { trip, deliveries, loading, error, refresh } = useTrip();
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
@@ -45,44 +39,16 @@ export default function TripScreen() {
   if (!trip) {
     return (
       <Screen tab refreshControl={pulling}>
-        <Notice mood="sleepy" title="No trip yet" sub="The office will add your next one." />
-      </Screen>
-    );
-  }
-
-  if (trip.status === 'PLANNED') {
-    const start = async () => {
-      try {
-        await api.patch(`/driver/trips/${trip.id}/start`);
-        haptics.confirm();
-        await refresh();
-      } catch (err: any) {
-        haptics.error();
-        toast.show({ type: 'error', title: err?.response?.data?.message || 'Could not start the trip' });
-        await refresh();
-      }
-    };
-    return (
-      <Screen tab refreshControl={pulling}
-        footer={<SwipeToConfirm key="start" label="Swipe to start trip" color={colors.primary} onConfirm={start} />}>
-        <Title>{trip.name}</Title>
-        <Muted>{trip.orderCount ? `Today · ${plural(trip.orderCount, 'delivery')}` : 'Ready to start'}</Muted>
-        {!!trip.notes && (
-          <Card tint="yellow"><Muted>From the office</Muted><Text style={styles.note}>{trip.notes}</Text></Card>
-        )}
-        {!!trip.outstandingAmount && <Amount label="To collect" value={`LKR ${formatAmount(trip.outstandingAmount)}`} />}
+        <Notice mood="sleepy" title="No trip yet" sub="The office will start your next one." />
       </Screen>
     );
   }
 
   const s = summarise(deliveries);
-  // Nothing has left yet: loading up is the only job.
-  const nothingLoaded = s.left.length > 0 && s.done === 0 && s.toLoad.length === s.left.length;
-
-  if (nothingLoaded) {
+  if (s.nothingLoaded) {
     return (
-      <Screen tab refreshControl={pulling} footer={<LoadSwipe orders={s.toLoad} />}>
-        <LoadList orders={s.toLoad} />
+      <Screen tab refreshControl={pulling}>
+        <Notice mood="parcel" title="Nothing loaded yet" sub="Load up from Home to see your orders." />
       </Screen>
     );
   }
@@ -153,7 +119,6 @@ export default function TripScreen() {
 }
 
 const styles = StyleSheet.create({
-  note: { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, marginTop: 2 },
   list: { marginTop: 8 },
   filters: { marginTop: 12 },
   search: {

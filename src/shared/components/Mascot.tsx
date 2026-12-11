@@ -3,6 +3,8 @@ import { Image, ImageSourcePropType, StyleProp, View, ViewStyle } from 'react-na
 import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
+import Svg, { Ellipse, G, Path } from 'react-native-svg';
+import { colors } from '../theme';
 
 // The same art as Mr. Buzz in the admin, cut into layers: a shared head, and for every expression
 // its own eyes, brows and mouth, antennae and body.
@@ -38,7 +40,8 @@ const FACES = {
   },
 };
 
-export type Mood = keyof typeof FACES;
+/** `parcel` is the delighted face holding a box, for when there is loading to do. */
+export type Mood = keyof typeof FACES | 'parcel';
 
 /** The art is drawn on a 215 x 255 canvas. */
 const ART = { w: 215, h: 255 };
@@ -53,8 +56,27 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
+/** Drawn on the same canvas as the art, so it sits in the same place at any size. */
+function Parcel({ width, height }: { width: number; height: number }) {
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${ART.w} ${ART.h}`} style={{ position: 'absolute' }}>
+      <G stroke="#7C5526" strokeWidth={3} strokeLinejoin="round">
+        <Path d="M62 190h91v58H62z" fill="#D3A263" />
+        <Path d="M62 190h91v15H62z" fill="#E3BA80" />
+        <Path d="M107.5 214l12 7v14l-12 7-12-7v-14z" fill={colors.primary} />
+      </G>
+      <Path d="M99 190h17v15H99z" fill="#F3DCAE" />
+      <Ellipse cx={60} cy={222} rx={11} ry={15} fill="#232020" />
+      <Ellipse cx={155} cy={222} rx={11} ry={15} fill="#232020" />
+    </Svg>
+  );
+}
+
 export default function Mascot({ mood, height, eyesClosed, style }: Props) {
-  const art = FACES[mood];
+  // Holding a box takes the arms-down body with the delighted face.
+  const art = mood === 'parcel'
+    ? { ...FACES.calm, eyes: FACES.excited.eyes, face: FACES.excited.face }
+    : FACES[mood];
   const reduceMotion = useReducedMotion();
   const k = height / ART.h;
   const size = { width: ART.w * k, height };
@@ -84,6 +106,7 @@ export default function Mascot({ mood, height, eyesClosed, style }: Props) {
         {layer(eyesClosed ? FACES.sleepy.eyes : art.eyes, -FRONT.x * k, -FRONT.y * k)}
         {layer(art.face, -FRONT.x * k, -FRONT.y * k)}
       </View>
+      {mood === 'parcel' && <Parcel width={size.width} height={height} />}
     </Animated.View>
   );
 }

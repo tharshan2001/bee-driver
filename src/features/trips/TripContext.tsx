@@ -26,10 +26,9 @@ const EMPTY: Data = { trip: null, deliveries: [] };
 async function load(): Promise<Data> {
   const res = await api.get('/driver/trips/available');
   const trips: Trip[] = res.data?.data ?? [];
-  const planned = trips.filter((t) => t.status === 'PLANNED')
-    .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
-  const trip = trips.find((t) => t.status === 'IN_PROGRESS') ?? planned[0] ?? null;
-  if (trip?.status !== 'IN_PROGRESS') return { trip, deliveries: [] };
+  // The office starts a trip; until then the app has nothing to show for it.
+  const trip = trips.find((t) => t.status === 'IN_PROGRESS') ?? null;
+  if (!trip) return EMPTY;
 
   // Deliveries only exist for the app once the trip has started.
   const page = await api.get('/driver/deliveries', { params: { page: 0, size: 200 } });
@@ -65,7 +64,7 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
       if (run !== latest.current) return;
       // Out of signal: show what was there last time.
       const cached = await getCachedData<Data>('trip');
-      if (cached) setData(cached);
+      if (cached) setData(cached.trip?.status === 'IN_PROGRESS' ? cached : EMPTY);
       setError(cached ? null : err?.response?.data?.message || err?.message || 'Could not load your trip');
     } finally {
       if (run === latest.current) setLoading(false);
