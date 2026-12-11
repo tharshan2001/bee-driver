@@ -147,7 +147,7 @@ export default function DeliveryCompleteScreen() {
 const styles = StyleSheet.create({
   photoArea: {
     flex: 1, marginTop: 14, borderRadius: radius, overflow: 'hidden',
-    backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
   },
   cashCard: { marginTop: 0 },
   paid: { fontFamily: fonts.medium, fontSize: 15, color: colors.success },

@@ -5,7 +5,7 @@ import type { DriverStats } from '../../../core/api/types';
 import Screen from '../../../shared/components/Screen';
 import ErrorScreen from '../../../shared/components/ErrorScreen';
 import LoadingScreen from '../../../shared/components/LoadingScreen';
-import { Card, Muted, Row, Title } from '../../../shared/components/ui';
+import { Card, Muted, Row, Title, Notice } from '../../../shared/components/ui';
 import { formatAmount } from '../../../core/utils/helpers';
 
 export default function StatsScreen() {
@@ -35,6 +35,7 @@ export default function StatsScreen() {
   return (
     <Screen back="My stats"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
+      {stats.totalDeliveries === 0 ? <Notice mood="calm" title="No deliveries yet" sub="Your numbers show here after your first one." /> : <>
       <Card tint="yellow">
         <Muted>Delivered</Muted>
         <Title size={56}>{stats.completedDeliveries}</Title>
@@ -44,6 +45,7 @@ export default function StatsScreen() {
         <Row title="Failed" right={`${stats.failedDeliveries}`} />
         <Row title="Expenses claimed" right={`LKR ${formatAmount(stats.totalExpensesClaimed ?? 0)}`} last />
       </View>
+      </>}
     </Screen>
   );
 }

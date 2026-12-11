@@ -6,6 +6,8 @@ const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
 const DRIVER_ID_KEY = 'driver_id';
 const AVAILABILITY_KEY = 'availability';
+const ROLE_KEY = 'role';
+const USER_ID_KEY = 'user_id';
 
 function isSecureStoreAvailable(): boolean {
   return Platform.OS !== 'web';
@@ -73,6 +75,8 @@ export async function clearTokens() {
     secureDelete(REFRESH_TOKEN_KEY),
     secureDelete(DRIVER_ID_KEY),
     secureDelete(AVAILABILITY_KEY),
+    secureDelete(ROLE_KEY),
+    secureDelete(USER_ID_KEY),
   ]);
 }
 
@@ -91,6 +95,16 @@ export async function saveAvailability(available: boolean) {
 export async function getAvailability(): Promise<boolean> {
   const val = await secureGet(AVAILABILITY_KEY);
   return val === 'true';
+}
+
+/** Who is signed in, kept so the app can open on the right screens without a connection. */
+export async function saveAccount(role: 'DRIVER' | 'AGENT', userId: string) {
+  await Promise.all([secureSet(ROLE_KEY, role), secureSet(USER_ID_KEY, userId)]);
+}
+
+export async function getAccount() {
+  const [role, userId] = await Promise.all([secureGet(ROLE_KEY), secureGet(USER_ID_KEY)]);
+  return { role: role as 'DRIVER' | 'AGENT' | null, userId };
 }
 
 export async function cacheData(key: string, data: any) {
