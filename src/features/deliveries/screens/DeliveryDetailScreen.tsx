@@ -74,14 +74,6 @@ export default function DeliveryDetailScreen() {
   const launch = (url: string, failure: string) =>
     Linking.openURL(url).catch(() => toast.show({ type: 'error', title: failure }));
 
-  // Setting off is what marks it "On the way".
-  async function navigate() {
-    launch(mapUrl(delivery!.customer.address), "Couldn't open a map");
-    if (status === 'PICKED_UP') {
-      try { await setStatus('IN_TRANSIT'); } catch {}
-    }
-  }
-
   async function pickUp() {
     try {
       await setStatus('PICKED_UP');
@@ -89,6 +81,17 @@ export default function DeliveryDetailScreen() {
     } catch (err: any) {
       haptics.error();
       toast.show({ type: 'error', title: err?.response?.data?.message || 'Could not update' });
+    }
+  }
+
+  // Only this marks it "On the way": opening the map must not.
+  async function start() {
+    try {
+      await setStatus('IN_TRANSIT');
+      haptics.confirm();
+    } catch (err: any) {
+      haptics.error();
+      toast.show({ type: 'error', title: err?.response?.data?.message || 'Could not start' });
     }
   }
 
@@ -107,9 +110,9 @@ export default function DeliveryDetailScreen() {
   // Pinned, so reporting a problem never scrolls out of reach on a long order.
   const footer = open ? (
     <>
-      {status === 'ASSIGNED'
-        ? <SwipeToConfirm label="Swipe: picked up" color={colors.primary} onConfirm={pickUp} />
-        : <Button title="Complete delivery" icon="camera" onPress={() => navigation.navigate('DeliveryComplete', { orderId })} />}
+      {status === 'ASSIGNED' && <SwipeToConfirm key="pick" label="Swipe: picked up" color={colors.primary} onConfirm={pickUp} />}
+      {status === 'PICKED_UP' && <SwipeToConfirm key="start" label="Swipe: start delivery" color={colors.primary} onConfirm={start} />}
+      {status === 'IN_TRANSIT' && <Button title="Complete delivery" icon="camera" onPress={() => navigation.navigate('DeliveryComplete', { orderId })} />}
       <Link title="Report a problem" onPress={() => setReporting(true)} />
     </>
   ) : null;
@@ -121,7 +124,8 @@ export default function DeliveryDetailScreen() {
       <Muted style={{ fontSize: 18 }}>{area}</Muted>
 
       <View style={styles.contact}>
-        <Button variant="quiet" icon="navigate" title="Navigate" style={{ flex: 1 }} onPress={navigate} />
+        <Button variant="quiet" icon="navigate" title="Navigate" style={{ flex: 1 }}
+          onPress={() => launch(mapUrl(delivery.customer.address), "Couldn't open a map")} />
         <Button variant="quiet" icon="call" title="Call" style={{ flex: 1 }}
           onPress={() => launch(`tel:${delivery.customer.phone}`, "Couldn't open the phone")} />
       </View>
