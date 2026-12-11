@@ -6,7 +6,8 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useHideOnScroll } from '../useHideOnScroll';
 import Screen from '../../../shared/components/Screen';
 import Touchable from '../../../shared/components/Touchable';
-import { Link, Muted, Notice, Title } from '../../../shared/components/ui';
+import Logo from '../../../shared/components/Logo';
+import { Link, Muted, Notice } from '../../../shared/components/ui';
 import { colors, fonts, gutter, radius, type, figures } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { useAgent } from '../AgentContext';
@@ -93,7 +94,7 @@ export default function ShopScreen() {
         numColumns={2} extraData={cart}
         renderItem={({ item }: { item: Product }) => <Card product={item} qty={cart[item.id] ?? 0} setQty={setQty} onOpen={open} />}
         columnWrapperStyle={styles.row} onScroll={onScroll} scrollEventThrottle={16}
-        onEndReached={loadMore} onEndReachedThreshold={1} initialNumToRender={8} windowSize={7}
+        onEndReached={loadMore} onEndReachedThreshold={2.5} initialNumToRender={8} windowSize={9}
         showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.list, { paddingTop: headerHeight }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} progressViewOffset={headerHeight} />}
@@ -106,7 +107,7 @@ export default function ShopScreen() {
       <Animated.View style={[styles.header, slide]} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
         <View style={styles.top}>
           <View style={styles.head}>
-            <Title>Ebee.lk</Title>
+            <Logo height={43} />
             <Touchable style={styles.bell} onPress={() => navigation.navigate('AgentAlerts')} accessibilityRole="button"
               accessibilityLabel={unread > 0 ? `Alerts, ${unread} new` : 'Alerts'}>
               <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
@@ -170,8 +171,8 @@ const styles = StyleSheet.create({
   },
   corner: { position: 'absolute', right: 8, bottom: 8 },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  name: { fontFamily: fonts.body, ...type.body, lineHeight: 20, color: colors.textPrimary },
-  price: { fontFamily: fonts.title, ...type.heading, ...figures, marginTop: 8, color: colors.textPrimary },
+  name: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textPrimary },
+  price: { fontFamily: fonts.title, ...type.price, ...figures, marginTop: 8, color: colors.textPrimary },
   was: { fontFamily: fonts.body, ...type.caption, color: colors.textTertiary, textDecorationLine: 'line-through' },
   small: type.caption,
   low: { fontFamily: fonts.body, color: colors.danger },

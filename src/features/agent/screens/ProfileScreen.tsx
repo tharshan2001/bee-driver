@@ -5,9 +5,8 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import Screen from '../../../shared/components/Screen';
 import ConfirmSheet from '../../../shared/components/ConfirmSheet';
-import Mascot from '../../../shared/components/Mascot';
 import { Muted, Row, Title } from '../../../shared/components/ui';
-import { colors } from '../../../shared/theme';
+import { colors, type } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { fetchMe } from '../api';
 import { useLoad } from '../parts';
@@ -22,9 +21,8 @@ export default function AgentProfileScreen() {
   return (
     <Screen tab>
       <View style={styles.who}>
-        <Mascot mood="calm" height={80} />
-        <View style={{ flex: 1 }}>
-          <Title size={24}>{me ? `${me.firstName} ${me.lastName}` : ' '}</Title>
+        <View>
+          <Title size={type.title.fontSize}>{me ? `${me.firstName} ${me.lastName}` : ' '}</Title>
           <Muted>{me ? [`Agent ${me.agentCode}`, me.locationName || me.city].filter(Boolean).join(' · ') : ' '}</Muted>
         </View>
       </View>
@@ -42,5 +40,5 @@ export default function AgentProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  who: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 4 },
+  who: { paddingTop: 4 },
 });

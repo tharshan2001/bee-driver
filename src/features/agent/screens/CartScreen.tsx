@@ -35,7 +35,7 @@ export default function CartScreen() {
           <ProductImage product={p} size={56} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
-            <Title size={18} style={figures}>{lkr(priceOf(p) * cart[p.id])}</Title>
+            <Text style={styles.price}>{lkr(priceOf(p) * cart[p.id])}</Text>
           </View>
           <Stepper qty={cart[p.id]} max={stockOf(p)} name={p.name} onChange={(n) => change(p, n)} />
         </View>
@@ -46,7 +46,7 @@ export default function CartScreen() {
       {count > 0 && (
         <View style={styles.total}>
           <Muted>Total</Muted>
-          <Title size={24} style={figures}>{lkr(total)}</Title>
+          <Title size={type.amount.fontSize} style={figures}>{lkr(total)}</Title>
         </View>
       )}
     </Screen>
@@ -56,5 +56,6 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.separator },
   name: { fontFamily: fonts.body, ...type.body, color: colors.textPrimary },
+  price: { fontFamily: fonts.title, ...type.price, ...figures, color: colors.textPrimary },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 16 },
 });

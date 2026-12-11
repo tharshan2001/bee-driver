@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Touchable from './Touchable';
 import { useKeyboardHeight } from '../useKeyboardHeight';
-import { colors, fonts, gutter } from '../theme';
+import { colors, fonts, gutter, type } from '../theme';
 
 interface Props {
   children: React.ReactNode;
@@ -55,7 +55,7 @@ export default function Screen({ children, back, header, footer, tab, scroll = t
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   back: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: gutter - 4, alignSelf: 'flex-start' },
-  backText: { fontFamily: fonts.medium, fontSize: 16, color: colors.textPrimary },
+  backText: { fontFamily: fonts.title, ...type.title, color: colors.textPrimary },
   content: { flexGrow: 1, paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 12 },
   header: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 4 },
   under: { paddingTop: 0 },

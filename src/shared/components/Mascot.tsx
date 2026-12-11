@@ -3,7 +3,7 @@ import { Image, ImageSourcePropType, StyleProp, View, ViewStyle } from 'react-na
 import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
-import Svg, { Ellipse, G, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import { colors } from '../theme';
 
 // The same art as Mr. Buzz in the admin, cut into layers: a shared head, and for every expression
@@ -40,8 +40,8 @@ const FACES = {
   },
 };
 
-/** `parcel` is the delighted face holding a box, for when there is loading to do. */
-export type Mood = keyof typeof FACES | 'parcel';
+/** `parcel` is the delighted face holding a box, for when there is loading to do; `cash` holds notes, and keeps still. */
+export type Mood = keyof typeof FACES | 'parcel' | 'cash';
 
 /** The art is drawn on a 215 x 255 canvas. */
 const ART = { w: 215, h: 255 };
@@ -72,10 +72,45 @@ function Parcel({ width, height }: { width: number; height: number }) {
   );
 }
 
+const NOTE = { fill: '#DDF1D6', edge: '#4F8A57', tint: '#BFE0B8' };
+
+/** One banknote, drawn with its top-left corner at (x, y). */
+function Note({ x, y, fill = NOTE.fill }: { x: number; y: number; fill?: string }) {
+  return (
+    <G stroke={NOTE.edge} strokeWidth={3} strokeLinejoin="round">
+      <Path d={`M${x} ${y}h90v42H${x}z`} fill={fill} />
+      <Circle cx={x + 45} cy={y + 21} r={11} fill={NOTE.tint} strokeWidth={2.5} />
+      <Circle cx={x + 12} cy={y + 21} r={3.5} fill={NOTE.tint} strokeWidth={0} />
+      <Circle cx={x + 78} cy={y + 21} r={3.5} fill={NOTE.tint} strokeWidth={0} />
+    </G>
+  );
+}
+
+/** A stack of notes held in both hands, the top one tilted as if being counted. */
+function Cash({ width, height }: { width: number; height: number }) {
+  const canvas = { width, height, position: 'absolute' as const };
+  const box = `0 0 ${ART.w} ${ART.h}`;
+  return (
+    <Svg {...canvas} viewBox={box}>
+      <Note x={62} y={212} fill={NOTE.tint} />
+      <Note x={62} y={205} />
+      <G stroke={NOTE.edge} strokeWidth={3}>
+        <Path d="M96 205h22v50H96z" fill={colors.primary} />
+      </G>
+      <G rotation={-8} origin="107, 218">
+        <Note x={62} y={192} />
+      </G>
+      <Ellipse cx={60} cy={230} rx={11} ry={15} fill="#232020" />
+      <Ellipse cx={155} cy={230} rx={11} ry={15} fill="#232020" />
+    </Svg>
+  );
+}
+
 export default function Mascot({ mood, height, eyesClosed, style }: Props) {
   // Holding a box takes the arms-down body with the delighted face.
   const art = mood === 'parcel'
     ? { ...FACES.calm, eyes: FACES.excited.eyes, face: FACES.excited.face }
+    : mood === 'cash' ? { ...FACES.calm, eyes: FACES.happy.eyes, face: FACES.happy.face }
     : FACES[mood];
   const reduceMotion = useReducedMotion();
   const k = height / ART.h;
@@ -83,10 +118,10 @@ export default function Mascot({ mood, height, eyesClosed, style }: Props) {
   const float = useSharedValue(0);
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || mood === 'cash') return;
     float.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true);
     return () => cancelAnimation(float);
-  }, [reduceMotion, float]);
+  }, [reduceMotion, mood, float]);
 
   const drift = useAnimatedStyle(() => ({ transform: [{ translateY: -float.value * height * 0.025 }] }));
 
@@ -107,6 +142,7 @@ export default function Mascot({ mood, height, eyesClosed, style }: Props) {
         {layer(art.face, -FRONT.x * k, -FRONT.y * k)}
       </View>
       {mood === 'parcel' && <Parcel width={size.width} height={height} />}
+      {mood === 'cash' && <Cash width={size.width} height={height} />}
     </Animated.View>
   );
 }

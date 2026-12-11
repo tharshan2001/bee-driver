@@ -50,7 +50,7 @@ export default function TextField({ label, error, password, onRevealChange, cont
 }
 
 export const fieldLabel = {
-  fontFamily: 'IBMPlexSans_400Regular', fontSize: 14, color: colors.textPrimary, marginTop: 16, marginBottom: 6,
+  fontFamily: 'IBMPlexSans_500Medium', fontSize: 15, color: colors.textPrimary, marginTop: 16, marginBottom: 6,
 };
 
 const styles = StyleSheet.create({

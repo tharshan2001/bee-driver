@@ -32,11 +32,14 @@ export interface Order {
   deliveryStatus?: string;
   deliveryFailureReason?: string;
   createdAt: string;
-  items?: { id: string; productName: string; quantity: number; subtotal: number }[];
+  items?: { id: string; productId: string; productName: string; salesUnitName?: string; quantity: number; unitPrice: number; subtotal: number }[];
 }
 
 export interface Commission {
   id: string;
+  paidAt?: string;
+  /** The payout statement it is on, once the office has made one. */
+  payoutId?: string;
   orderId?: string;
   orderNumber: string;
   commissionAmount: number;
@@ -112,6 +115,12 @@ export const placeOrder = async (
 ) => data<Order>(await api.post('/orders', {
   customerPhoneNumber: phone, paymentMethod, notes: notes.trim() || undefined, items: lines(cart, products),
 }));
+
+/** Photos for the products on an order. One that cannot be loaded just has no photo. */
+export async function fetchPhotos(ids: string[]) {
+  const found = await Promise.allSettled([...new Set(ids)].map(fetchProduct));
+  return Object.fromEntries(found.flatMap((r) => (r.status === 'fulfilled' ? [[r.value.id, r.value.imageUrls?.[0]]] : [])));
+}
 
 /** All of them, newest first, so that a search finds old ones too. */
 export const fetchOrders = async () =>

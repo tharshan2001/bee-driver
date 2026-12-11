@@ -38,7 +38,7 @@ export function useLoad<T>(load: () => Promise<T>) {
   return { data, error, refreshing, refresh, reload: run };
 }
 
-export function ProductImage({ product, size }: { product: Product; size?: number }) {
+export function ProductImage({ product, size }: { product: Pick<Product, 'imageUrls'>; size?: number }) {
   const uri = product.imageUrls?.[0];
   return (
     <View style={[styles.picture, size ? { width: size, height: size, borderRadius: 14 } : styles.square]}>

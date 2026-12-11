@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../../../shared/components/Button';
 import { Muted, Title } from '../../../shared/components/ui';
-import { colors, gutter } from '../../../shared/theme';
+import { colors, gutter, type } from '../../../shared/theme';
 import type { Customer } from '../api';
 
 interface Props {
@@ -26,7 +26,7 @@ export default function CustomerSheet({ customer, onOrder, onCall, onClose }: Pr
       <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Close" />
       {who && (
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-          <Title size={24} style={styles.center}>{who.firstName} {who.lastName}</Title>
+          <Title size={type.title.fontSize} style={styles.center}>{who.firstName} {who.lastName}</Title>
           <Muted style={styles.center}>{who.phoneNumber}</Muted>
           <Button title="New order" onPress={() => onOrder(who)} style={{ marginTop: 20 }} />
           <Button variant="quiet" icon="call-outline" title="Call" onPress={() => onCall(who)} style={{ marginTop: 10 }} />

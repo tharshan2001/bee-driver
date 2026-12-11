@@ -65,14 +65,14 @@ export default function ReviewScreen() {
     <Screen back="Check order"
       footer={<Button title="Place order" onPress={place} loading={placing} disabled={!preview || !!short} />}>
       <Card style={{ marginTop: 0 }}>
-        <Title size={18}>{customer.firstName} {customer.lastName}</Title>
+        <Title size={type.heading.fontSize}>{customer.firstName} {customer.lastName}</Title>
         <Muted>{[customer.phoneNumber, customer.address?.city].filter(Boolean).join(' · ')}</Muted>
       </Card>
       <Card>
         {products.map((p) => <Text key={p.id} style={styles.line}>{p.name} × {cart[p.id]}</Text>)}
         <View style={styles.total}>
           <Muted>Total</Muted>
-          <Title size={24} style={figures}>{preview ? lkr(preview.total) : '…'}</Title>
+          <Title size={type.amount.fontSize} style={figures}>{preview ? lkr(preview.total) : '…'}</Title>
         </View>
       </Card>
       {!!(short || problem) && <Text style={styles.problem}>{short || problem}</Text>}

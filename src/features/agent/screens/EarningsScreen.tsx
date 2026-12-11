@@ -35,10 +35,12 @@ export default function EarningsScreen() {
         <View style={{ flex: 1 }}>
           <Muted>Waiting to be paid</Muted>
           <Title style={figures}>{lkr(owed)}</Title>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Link title="See payouts" icon="chevron-forward" iconAfter onPress={() => navigation.navigate('Payouts')} />
+          </View>
         </View>
-        <Mascot mood="happy" height={92} />
+        <Mascot mood="cash" height={104} />
       </Card>
-      <Link title="See payouts" icon="chevron-forward" iconAfter onPress={() => navigation.navigate('Payouts')} />
       {data.length === 0 && <Muted style={{ marginTop: 16 }}>Commission from your orders shows here.</Muted>}
       {data.slice(0, shown).map((c, i) => (
         <Row key={c.id} title={c.orderNumber} sub={`${formatDate(c.createdAt)} · ${WORDS[c.status] ?? c.status}`}

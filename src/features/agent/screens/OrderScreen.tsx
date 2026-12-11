@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import Screen from '../../../shared/components/Screen';
@@ -9,9 +9,9 @@ import { Card, Muted, Title } from '../../../shared/components/ui';
 import { formatDateTime } from '../../../core/utils/helpers';
 import { colors, fonts, type, figures } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../navigation/types';
-import { fetchOrder } from '../api';
+import { fetchOrder, fetchPhotos } from '../api';
 import { lkr, stageOf } from '../format';
-import { Pill, useLoad } from '../parts';
+import { Pill, ProductImage, useLoad } from '../parts';
 
 const STEPS = ['Order placed', 'Being packed', 'On the way', 'Delivered'];
 const REACHED: Record<string, number> = { 'Order placed': 1, 'Being packed': 2, 'On the way': 3, Delivered: 4 };
@@ -19,6 +19,12 @@ const REACHED: Record<string, number> = { 'Order placed': 1, 'Being packed': 2, 
 export default function OrderScreen() {
   const { orderId } = useRoute<RouteProp<RootStackParamList, 'AgentOrder'>>().params;
   const { data: order, error, refreshing, refresh, reload } = useLoad(() => fetchOrder(orderId));
+
+  const [photos, setPhotos] = useState<Record<string, string | undefined>>({});
+  const ids = order?.items?.map((item) => item.productId).join() ?? '';
+  useEffect(() => {
+    if (ids) fetchPhotos(ids.split(',')).then(setPhotos);
+  }, [ids]);
 
   if (!order) return error ? <ErrorScreen message={error} onRetry={reload} /> : <LoadingScreen />;
 
@@ -30,6 +36,24 @@ export default function OrderScreen() {
       <Card style={{ marginTop: 0 }}>
         <Title size={18}>{order.customerName || 'Walk-in'}</Title>
         <Muted>{[order.customerPhone, formatDateTime(order.createdAt)].filter(Boolean).join(' · ')}</Muted>
+      </Card>
+      <Card>
+        {order.items?.map((item) => (
+          <View key={item.id} style={styles.item}>
+            <ProductImage product={{ imageUrls: photos[item.productId] ? [photos[item.productId]!] : [] }} size={52} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.text} numberOfLines={2}>{item.productName}</Text>
+              <Muted style={[type.caption, figures]}>
+                {item.quantity}{item.salesUnitName ? ` ${item.salesUnitName}` : ''} × {lkr(item.unitPrice)}
+              </Muted>
+            </View>
+            <Text style={styles.price}>{lkr(item.subtotal)}</Text>
+          </View>
+        ))}
+        <View style={styles.total}>
+          <Muted style={{ flex: 1 }}>Total</Muted>
+          <Title size={type.amount.fontSize} style={figures}>{lkr(order.totalAmount)}</Title>
+        </View>
       </Card>
       {stage.label === 'On the way' && <Mascot mood="parcel" height={120} style={styles.bee} />}
       {reached ? (
@@ -49,18 +73,6 @@ export default function OrderScreen() {
           </View>
         </Card>
       )}
-      <View style={{ marginTop: 14 }}>
-        {order.items?.map((item) => (
-          <View key={item.id} style={styles.item}>
-            <Text style={[styles.text, { flex: 1 }]}>{item.productName} × {item.quantity}</Text>
-            <Text style={styles.text}>{lkr(item.subtotal)}</Text>
-          </View>
-        ))}
-        <View style={styles.item}>
-          <Muted style={{ flex: 1 }}>Total</Muted>
-          <Title size={24} style={figures}>{lkr(order.totalAmount)}</Title>
-        </View>
-      </View>
     </Screen>
   );
 }
@@ -71,5 +83,7 @@ const styles = StyleSheet.create({
   mark: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.separator },
   done: { backgroundColor: colors.success },
   text: { fontFamily: fonts.body, ...type.body, color: colors.textPrimary },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  price: { fontFamily: fonts.title, ...type.price, ...figures, color: colors.textPrimary },
+  total: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.separator, marginTop: 6, paddingTop: 10 },
 });

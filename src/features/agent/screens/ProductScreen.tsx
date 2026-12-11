@@ -4,7 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
 import Mascot from '../../../shared/components/Mascot';
-import { Link, Muted, Title } from '../../../shared/components/ui';
+import { Link, Muted } from '../../../shared/components/ui';
 import { useToast } from '../../../shared/context/ToastContext';
 import { colors, fonts, type, figures } from '../../../shared/theme';
 import type { RootStackNav, RootStackParamList } from '../../../navigation/types';
@@ -39,7 +39,7 @@ export default function ProductScreen() {
   return (
     <Screen back="Product" footer={footer}>
       <ProductImage product={product} />
-      <Title size={24} style={{ marginTop: 16 }}>{product.name}</Title>
+      <Text style={styles.name}>{product.name}</Text>
       <Text style={styles.price}>{lkr(priceOf(product))}{off > 0 && <Text>{'  '}<Text style={styles.was}>{lkr(product.price)}</Text></Text>}</Text>
       {stock !== undefined && <Muted>{stock === 0 ? 'Out of stock' : `${stock} in stock`}</Muted>}
       {stock === 0 && <Mascot mood="surprised" height={92} style={{ marginTop: 10 }} />}
@@ -50,6 +50,7 @@ export default function ProductScreen() {
 }
 
 const styles = StyleSheet.create({
+  name: { fontFamily: fonts.medium, ...type.heading, color: colors.textPrimary, marginTop: 16 },
   price: { fontFamily: fonts.title, ...type.amount, ...figures, color: colors.textPrimary, marginTop: 6 },
   was: { fontFamily: fonts.body, ...type.body, color: colors.textTertiary, textDecorationLine: 'line-through' },
   description: { fontFamily: fonts.body, ...type.body, color: colors.textSecondary, marginVertical: 12 },
