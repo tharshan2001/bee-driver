@@ -255,7 +255,7 @@ class NativeLocationService : Service() {
                 "Location sharing",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shown while your location is shared on a trip"
+                description = "Shown while your location is shared"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
