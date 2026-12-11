@@ -19,7 +19,7 @@ export type RootStackParamList = {
   LiveLocation: undefined;
   ForgotPassword: undefined;
   // Agent
-  Product: { product: import('../features/agent/api').Product };
+  Product: { product: import('../features/agent/api').Product; from?: { x: number; y: number; w: number; h: number } };
   Cart: undefined;
   PickCustomer: undefined;
   Customers: undefined;

@@ -3,7 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import FloatingTabBar from './FloatingTabBar';
+import SlimTabBar from './SlimTabBar';
 import { AgentProvider } from '../features/agent/AgentContext';
 import ShopScreen from '../features/agent/screens/ShopScreen';
 import ProductScreen from '../features/agent/screens/ProductScreen';
@@ -26,7 +26,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AgentTabs() {
   return (
-    <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
+    <Tab.Navigator tabBar={(props) => <SlimTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tab.Screen name="Shop" component={ShopScreen} />
       <Tab.Screen name="Orders" component={OrdersScreen} />
       <Tab.Screen name="Earnings" component={EarningsScreen} />
@@ -43,7 +43,7 @@ export default function AgentNavigator({ userId }: { userId: string }) {
     <AgentProvider userId={userId}>
       <Stack.Navigator screenOptions={{ headerShown: false, animation: push }}>
         <Stack.Screen name="MainTabs" component={AgentTabs} />
-        <Stack.Screen name="Product" component={ProductScreen} />
+        <Stack.Screen name="Product" component={ProductScreen} options={{ presentation: 'transparentModal', animation: 'none' }} />
         <Stack.Screen name="Cart" component={CartScreen} />
         <Stack.Screen name="PickCustomer" component={CustomerScreen} />
         <Stack.Screen name="Customers" component={CustomerScreen} />

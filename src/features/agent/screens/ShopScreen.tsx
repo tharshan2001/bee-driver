@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -15,7 +15,7 @@ import type { Product } from '../api';
 import { shortName, useCategories, useProducts } from '../useCatalog';
 import { lkr, percentOff, priceOf, stockOf } from '../format';
 import { officeNotice } from '../notice';
-import { ProductImage, Stepper, Ticker } from '../parts';
+import { ProductImage, Ticker } from '../parts';
 import CartBar from './CartBar';
 
 const ALL = 'All';
@@ -25,28 +25,34 @@ interface CardProps {
   product: Product;
   qty: number;
   setQty: (product: Product, qty: number) => void;
-  onOpen: (product: Product) => void;
+  onOpen: (product: Product, from: { x: number; y: number; w: number; h: number }) => void;
 }
 
 /** Redrawn only when its own product or quantity changes, so a tap does not redraw the list. */
 const Card = memo(function Card({ product, qty, setQty, onOpen }: CardProps) {
+  const picture = useRef<View>(null);
   const stock = stockOf(product);
   const off = percentOff(product);
 
   return (
     <View style={styles.card}>
       <View>
-        <Touchable onPress={() => onOpen(product)}
+        <Touchable onPress={() => picture.current?.measureInWindow((x, y, w, h) => onOpen(product, { x, y, w, h }))}
           accessibilityRole="button" accessibilityLabel={product.name}>
-          <View style={stock === 0 && styles.out}><ProductImage product={product} /></View>
+          <View ref={picture} collapsable={false} style={stock === 0 && styles.out}><ProductImage product={product} /></View>
         </Touchable>
         {off > 0 && <Text style={styles.off}>−{off}%</Text>}
         {stock !== 0 && (
           <View style={styles.corner}>
-            {qty > 0 ? <Stepper qty={qty} max={stock} name={product.name} onChange={(n) => setQty(product, n)} /> : (
+            {qty > 0 ? (
+              <Touchable style={[styles.add, styles.added]} onPress={() => setQty(product, 0)} accessibilityRole="button"
+                accessibilityLabel={`${product.name} is in the cart. Remove`}>
+                <Ionicons name="checkmark" size={18} color={colors.success} />
+              </Touchable>
+            ) : (
               <Touchable style={styles.add} onPress={() => setQty(product, 1)} accessibilityRole="button"
                 accessibilityLabel={`Add ${product.name}`}>
-                <Ionicons name="add" size={22} color={colors.textPrimary} />
+                <Ionicons name="cart-outline" size={22} color={colors.textPrimary} />
               </Touchable>
             )}
           </View>
@@ -63,7 +69,7 @@ const Card = memo(function Card({ product, qty, setQty, onOpen }: CardProps) {
 export default function ShopScreen() {
   const navigation = useNavigation<RootStackNav>();
   const { version, unread, cart, setQty } = useAgent();
-  const open = useCallback((product: Product) => navigation.navigate('Product', { product }), [navigation]);
+  const open = useCallback((product: Product, from: { x: number; y: number; w: number; h: number }) => navigation.navigate('Product', { product, from }), [navigation]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(ALL);
   const [refreshing, setRefreshing] = useState(false);
@@ -130,7 +136,7 @@ export default function ShopScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}
           keyboardShouldPersistTaps="handled">
           {chips.map((c) => (
-            <Touchable key={c} style={[styles.chip, category === c && styles.chipOn]} onPress={() => setCategory(c)}
+            <Touchable key={c} style={[styles.chip, category === c && styles.chipOn]} hitSlop={{ top: 7, bottom: 7 }} onPress={() => setCategory(c)}
               accessibilityRole="tab" accessibilityLabel={c} accessibilityState={{ selected: category === c }}>
               <Text style={styles.chipText}>{shortName(c, categories)}</Text>
             </Touchable>
@@ -155,10 +161,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, paddingHorizontal: 16,
   },
   input: { flex: 1, fontFamily: fonts.body, fontSize: type.body.fontSize, color: colors.textPrimary },
-  chips: { gap: 8, paddingHorizontal: gutter, paddingVertical: 12 },
-  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 18, borderRadius: radius, backgroundColor: colors.surface },
-  chipOn: { backgroundColor: colors.primaryTint },
-  chipText: { fontFamily: fonts.body, ...type.body, color: colors.textPrimary },
+  chips: { gap: 8, paddingHorizontal: gutter, paddingVertical: 10 },
+  chip: { height: 34, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 17, backgroundColor: colors.surface },
+  chipOn: { backgroundColor: colors.primary },
+  chipText: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.textPrimary },
   row: { justifyContent: 'space-between', marginBottom: 18 },
   wait: { paddingVertical: 24 },
   card: { width: '48%' },
@@ -170,7 +176,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden',
   },
   corner: { position: 'absolute', right: 8, bottom: 8 },
-  add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  add: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center',
+    elevation: 3, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 1 },
+  },
+  added: { width: 34, height: 34, borderRadius: 17 },
   name: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textPrimary },
   price: { fontFamily: fonts.title, ...type.price, ...figures, marginTop: 8, color: colors.textPrimary },
   was: { fontFamily: fonts.body, ...type.caption, color: colors.textTertiary, textDecorationLine: 'line-through' },
