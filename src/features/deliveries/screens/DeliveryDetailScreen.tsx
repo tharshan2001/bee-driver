@@ -121,7 +121,7 @@ export default function DeliveryDetailScreen() {
     <Screen back={delivery.orderInfo?.orderNumber ?? delivery.orderNumber} footer={footer}>
       <Title style={{ marginTop: 6 }}>{delivery.customer.name}</Title>
       <Text style={styles.street}>{street}</Text>
-      <Muted style={{ fontSize: 18 }}>{area}</Muted>
+      {area !== street && <Muted style={{ fontSize: 18 }}>{area}</Muted>}
 
       <View style={styles.contact}>
         <Button variant="quiet" icon="navigate" title="Navigate" style={{ flex: 1 }}

@@ -73,7 +73,7 @@ export default function LiveLocationScreen() {
         <Notice mood="calm" title="Finding you" />
       ) : (
         <Notice mood="calm"
-          title={sharing ? 'Sharing your location' : 'Waiting for signal'}
+          title={sharing ? 'Sharing your location' : 'Not sharing right now'}
           sub={[place, accuracy].filter(Boolean).join(', ')} />
       )}
     </Screen>

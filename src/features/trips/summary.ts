@@ -3,6 +3,12 @@ import { splitAddress } from '../deliveries/address';
 
 export const statusOf = (d: DriverDelivery) => (d.status ?? '').toUpperCase();
 export const areaOf = (d: DriverDelivery) => splitAddress(d.customer?.address, d.customer?.district).area || 'Other';
+/** Tells two parcels for the same shop apart. */
+export const parcelOf = (d: DriverDelivery) => {
+  const units = (d.items ?? []).reduce((sum, i) => sum + i.quantity, 0);
+  return [units > 0 && `${units} ${units === 1 ? 'item' : 'items'}`, d.orderInfo?.orderNumber ?? d.orderNumber]
+    .filter(Boolean).join(' · ');
+};
 export const owedBy = (d: DriverDelivery) => Math.max(0, d.orderInfo?.outstanding ?? 0);
 
 /** The round at a glance. The server sends the most recently changed delivery first. */

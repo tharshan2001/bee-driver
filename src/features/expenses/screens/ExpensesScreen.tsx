@@ -51,11 +51,14 @@ export default function ExpensesScreen() {
 
   return (
     <Screen tab
-      header={trip && mine.length > 0 ? <>
-        <Muted>Total expenses</Muted>
-        <Title size={34} style={{ paddingTop: 12 }}>LKR {formatAmount(total)}</Title>
-        {waiting > 0 && <Muted>LKR {formatAmount(waiting)} waiting for approval</Muted>}
-      </> : undefined}
+      header={<>
+        <Title>Expenses</Title>
+        {trip && mine.length > 0 && <>
+          <Muted style={{ marginTop: 12 }}>Total</Muted>
+          <Title size={24}>LKR {formatAmount(total)}</Title>
+          {waiting > 0 && <Muted>LKR {formatAmount(waiting)} waiting for approval</Muted>}
+        </>}
+      </>}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
       footer={trip ? <Button title="Add expense" icon="add" onPress={() => navigation.navigate('CreateExpense', { tripId: trip.id })} /> : null}>
       {data && !trip && <Notice mood="calm" title="No trip right now" sub="Expenses are added to a trip." />}
@@ -67,7 +70,7 @@ export default function ExpensesScreen() {
               <Row key={e.id} title={e.description || title(e.category)} last={i === mine.length - 1}
                 tag={title(e.status)} tagColor={STATUS_COLOR[e.status] ?? colors.textTertiary}
                 sub={[`${title(e.category)} · ${day(e.date)}`, e.status === 'REJECTED' && e.rejectionReason].filter(Boolean).join('\n')}
-                right={formatAmount(e.amount)} />
+                right={`LKR ${formatAmount(e.amount)}`} />
             ))}
           </View>
         </>
