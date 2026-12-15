@@ -20,6 +20,7 @@ import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts, radius } from '../../../shared/theme';
 import { useTrip } from '../../trips/TripContext';
 import { owedBy, plural, summarise } from '../../trips/summary';
+import { handoverPosition } from '../position';
 
 /** Proof of delivery: a photo, then a signature. */
 export default function DeliveryCompleteScreen() {
@@ -64,6 +65,12 @@ export default function DeliveryCompleteScreen() {
       form.append('photo', { uri: photo, type: 'image/jpeg', name: 'delivery_photo.jpg' } as any);
       form.append('signature', { uri: signature, type: 'image/png', name: 'signature.png' } as any);
       if (note.trim()) form.append('driverNotes', note.trim());
+      const at = await handoverPosition();
+      if (at) {
+        form.append('latitude', String(at.latitude));
+        form.append('longitude', String(at.longitude));
+        if (at.accuracy != null) form.append('accuracy', String(at.accuracy));
+      }
       await api.post(`/driver/deliveries/${orderId}/complete`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
