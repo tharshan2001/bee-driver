@@ -11,7 +11,7 @@ import { Card, Link, Muted, Row, Segments, Title } from '../../../shared/compone
 import type { DriverDelivery } from '../../../core/api/types';
 import { useTrip } from '../../trips/TripContext';
 import StartMeter, { needsStartMeter } from '../../trips/StartMeter';
-import { owedBy, summarise } from '../../trips/summary';
+import { owedBy, summarise, parcelOf } from '../../trips/summary';
 import { splitAddress } from '../../deliveries/address';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts } from '../../../shared/theme';
@@ -60,7 +60,15 @@ export default function DashboardScreen() {
     );
   } else if (needsStartMeter(trip)) {
     body = <StartMeter />;
-  } else if ((s.total > 0 && s.left.length === 0) || trip.status === 'ADMIN_COMPLETED') {
+  } else if (s.total === 0 && trip.status !== 'ADMIN_COMPLETED') {
+    body = (
+      <Card tint="yellow" style={styles.emptyHero}>
+        <Mascot mood="calm" height={150} />
+        <Title style={{ marginTop: 14, textAlign: 'center' }}>No orders yet</Title>
+        <Muted style={{ textAlign: 'center' }}>The office adds them to your trip.</Muted>
+      </Card>
+    );
+  } else if (s.left.length === 0 || trip.status === 'ADMIN_COMPLETED') {
     const spent = (trip.expenses ?? []).reduce((sum, e) => sum + (e.amount || 0), 0);
     body = (
       <>
@@ -140,8 +148,8 @@ function NextOrders({ orders, onOpen, onAll }: {
       <Text style={styles.ordersTitle}>Next orders</Text>
       {shown.map((d, i) => (
         <Row key={d.orderId} title={d.customer.name} last={i === shown.length - 1}
-          sub={splitAddress(d.customer.address, d.customer.district).area}
-          right={owedBy(d) > 0 ? formatAmount(owedBy(d)) : 'Paid'} quiet={owedBy(d) <= 0}
+          sub={`${splitAddress(d.customer.address, d.customer.district).area}\n${parcelOf(d)}`}
+          right={owedBy(d) > 0 ? `LKR ${formatAmount(owedBy(d))}` : 'Paid'} quiet={owedBy(d) <= 0}
           onPress={() => onOpen(d.orderId)} />
       ))}
       <View style={styles.viewAll}>

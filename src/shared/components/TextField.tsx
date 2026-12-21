@@ -11,10 +11,11 @@ interface Props extends Omit<TextInputProps, 'style'> {
   password?: boolean;
   onRevealChange?: (revealed: boolean) => void;
   containerStyle?: StyleProp<ViewStyle>;
+  inputRef?: React.Ref<TextInput>;
 }
 
 /** A labelled, filled input box. */
-export default function TextField({ label, error, password, onRevealChange, containerStyle, multiline, ...input }: Props) {
+export default function TextField({ label, error, password, onRevealChange, containerStyle, multiline, inputRef, ...input }: Props) {
   const [revealed, setRevealed] = useState(false);
 
   function toggle() {
@@ -28,6 +29,7 @@ export default function TextField({ label, error, password, onRevealChange, cont
       <View style={[styles.box, multiline && styles.tall, !!error && styles.boxError]}>
         <TextInput
           {...input}
+          ref={inputRef}
           multiline={multiline}
           style={[styles.input, multiline && { textAlignVertical: 'top' }]}
           secureTextEntry={password && !revealed}
@@ -48,7 +50,7 @@ export default function TextField({ label, error, password, onRevealChange, cont
 }
 
 export const fieldLabel = {
-  fontFamily: 'IBMPlexSans_400Regular', fontSize: 13, color: colors.textTertiary, marginTop: 16, marginBottom: 6,
+  fontFamily: 'IBMPlexSans_400Regular', fontSize: 14, color: colors.textPrimary, marginTop: 16, marginBottom: 6,
 };
 
 const styles = StyleSheet.create({
