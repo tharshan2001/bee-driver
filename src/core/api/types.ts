@@ -28,6 +28,9 @@ export interface DriverDelivery {
   orderId: string;
   orderNumber: string;
   customer: CustomerInfo;
+  /** The delivery spot, when the customer or an earlier delivery pinned it. */
+  latitude?: number | null;
+  longitude?: number | null;
   orderInfo: OrderInfo;
   items: DeliveryItem[];
   status: string;
