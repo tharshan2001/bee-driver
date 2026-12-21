@@ -13,6 +13,7 @@ import { colors, fonts, radius } from '../../../shared/theme';
 import type { RootStackNav } from '../../../navigation/types';
 import { splitAddress } from '../../deliveries/address';
 import { useTrip } from '../TripContext';
+import StartMeter, { needsStartMeter } from '../StartMeter';
 import { owedBy, plural, statusOf, summarise, parcelOf } from '../summary';
 
 /** The round itself: work through it, then finish it. */
@@ -44,6 +45,10 @@ export default function TripScreen() {
     );
   }
 
+  if (needsStartMeter(trip)) {
+    return <Screen tab refreshControl={pulling}><StartMeter /></Screen>;
+  }
+
   const s = summarise(deliveries);
   if (s.total === 0) {
     return (
@@ -60,7 +65,8 @@ export default function TripScreen() {
     );
   }
 
-  const finished = s.left.length === 0;
+  const finished = s.left.length === 0 || trip.status === 'ADMIN_COMPLETED';
+  const confirmed = trip.status === 'ADMIN_COMPLETED';
   const open = (orderId: string) => navigation.navigate('DeliveryDetail', { orderId });
   // One list: what is still to do, then what is finished, each marked.
   const all = filter === 'todo' ? s.left : filter === 'delivered' ? s.delivered : filter === 'failed' ? s.failed
@@ -74,7 +80,12 @@ export default function TripScreen() {
 
   return (
     <Screen tab refreshControl={pulling}
-      footer={finished ? <Button title="Finish trip" onPress={() => navigation.navigate('FinishTrip')} /> : null}
+      footer={finished ? (
+        <>
+          {!confirmed && <Muted style={{ textAlign: 'center', marginBottom: 8 }}>Waiting for the office to confirm your trip.</Muted>}
+          <Button title="Finish trip" disabled={!confirmed} onPress={() => navigation.navigate('FinishTrip')} />
+        </>
+      ) : null}
       header={<>
         <Title style={styles.title}>Trip</Title>
         <View style={styles.search}>

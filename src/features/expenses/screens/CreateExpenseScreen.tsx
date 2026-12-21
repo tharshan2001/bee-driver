@@ -18,6 +18,8 @@ const CATEGORIES = [
   { key: 'PETROL', label: 'Petrol' }, { key: 'MAINTENANCE', label: 'Maintenance' },
   { key: 'PARKING', label: 'Parking' }, { key: 'TOLL', label: 'Toll' }, { key: 'OTHER', label: 'Other' },
 ];
+// The office needs a bill for these; "Other" can go without one. Matches the server.
+const NEEDS_RECEIPT = ['PETROL', 'MAINTENANCE', 'PARKING', 'TOLL'];
 
 // Today on the phone on the phone. toISOString() is UTC, which is yesterday before 5.30am in Sri Lanka.
 function localDate(d: Date): string {
@@ -34,11 +36,24 @@ export default function CreateExpenseScreen() {
   const [category, setCategory] = useState('PETROL');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [litres, setLitres] = useState('');
   const [receipt, setReceipt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const mustHaveReceipt = NEEDS_RECEIPT.includes(category);
+
+  async function takeReceipt() {
+    const allowed = await ImagePicker.requestCameraPermissionsAsync();
+    if (!allowed.granted) {
+      toast.show({ type: 'error', title: 'Allow the camera, or choose from the gallery' });
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+    if (!result.canceled && result.assets[0]) setReceipt(result.assets[0].uri);
+  }
+
   async function pickReceipt() {
-    const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.8 });
+    const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
     if (!result.canceled && result.assets[0]) setReceipt(result.assets[0].uri);
   }
 
@@ -52,6 +67,10 @@ export default function CreateExpenseScreen() {
       haptics.error();
       return toast.show({ type: 'error', title: 'Say what it was for' });
     }
+    if (mustHaveReceipt && !receipt) {
+      haptics.error();
+      return toast.show({ type: 'error', title: 'Add a photo of the receipt' });
+    }
 
     setLoading(true);
     try {
@@ -59,7 +78,8 @@ export default function CreateExpenseScreen() {
       // The server only reads this part if it is labelled as JSON. React Native does that for
       // a { string, type } part; a plain string is rejected with 415.
       form.append('expense', {
-        string: JSON.stringify({ category, amount: value, description: description.trim(), dateIncurred: localDate(new Date()) }),
+        string: JSON.stringify({ category, amount: value, description: description.trim(), dateIncurred: localDate(new Date()),
+          ...(category === 'PETROL' && Number(litres) > 0 ? { litres: Number(litres) } : {}) }),
         type: 'application/json',
       } as any);
       if (receipt) form.append('receipt', { uri: receipt, type: 'image/jpeg', name: 'receipt.jpg' } as any);
@@ -88,21 +108,27 @@ export default function CreateExpenseScreen() {
   }
 
   return (
-    <Screen back="Trip expense" footer={<Button title="Save to trip" onPress={submit} loading={loading} />}>
+    <Screen back="Trip expense" footer={<Button title="Save to trip" onPress={submit} loading={loading} disabled={mustHaveReceipt && !receipt} />}>
       {trip?.id === tripId && <Muted>For {trip.name}</Muted>}
       <TextField label="Amount (LKR)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
       <Text style={fieldLabel}>Type</Text>
       <Chips options={CATEGORIES} value={category} onChange={setCategory} />
       <TextField label="What was it for?" value={description} onChangeText={setDescription} />
+      {category === 'PETROL' && (
+        <TextField label="Litres (optional)" value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
+      )}
 
-      <Text style={fieldLabel}>Receipt photo (optional)</Text>
+      <Text style={fieldLabel}>{mustHaveReceipt ? 'Receipt photo' : 'Receipt photo (optional)'}</Text>
       {receipt ? (
         <View>
           <Image source={{ uri: receipt }} style={styles.receipt} />
           <Link title="Remove" onPress={() => setReceipt(null)} />
         </View>
       ) : (
-        <Button variant="quiet" icon="image-outline" title="Add a photo" onPress={pickReceipt} />
+        <>
+          <Button variant="quiet" icon="camera-outline" title="Take a photo" onPress={takeReceipt} />
+          <Link title="Choose from gallery" onPress={pickReceipt} />
+        </>
       )}
     </Screen>
   );

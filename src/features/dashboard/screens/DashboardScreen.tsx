@@ -10,6 +10,7 @@ import LoadingScreen from '../../../shared/components/LoadingScreen';
 import { Card, Link, Muted, Row, Segments, Title } from '../../../shared/components/ui';
 import type { DriverDelivery } from '../../../core/api/types';
 import { useTrip } from '../../trips/TripContext';
+import StartMeter, { needsStartMeter } from '../../trips/StartMeter';
 import { owedBy, summarise, parcelOf } from '../../trips/summary';
 import { splitAddress } from '../../deliveries/address';
 import { formatAmount } from '../../../core/utils/helpers';
@@ -57,7 +58,9 @@ export default function DashboardScreen() {
         )}
       </>
     );
-  } else if (s.total === 0) {
+  } else if (needsStartMeter(trip)) {
+    body = <StartMeter />;
+  } else if (s.total === 0 && trip.status !== 'ADMIN_COMPLETED') {
     body = (
       <Card tint="yellow" style={styles.emptyHero}>
         <Mascot mood="calm" height={150} />
@@ -65,14 +68,15 @@ export default function DashboardScreen() {
         <Muted style={{ textAlign: 'center' }}>The office adds them to your trip.</Muted>
       </Card>
     );
-  } else if (s.left.length === 0) {
+  } else if (s.left.length === 0 || trip.status === 'ADMIN_COMPLETED') {
     const spent = (trip.expenses ?? []).reduce((sum, e) => sum + (e.amount || 0), 0);
     body = (
       <>
-        <Hero heading={'All\ndone'} mood="excited" done={s.done} total={s.total} caption="Finish it from the Trip tab" />
+        <Hero heading={'All\ndone'} mood="excited" done={s.done} total={s.total}
+          caption={trip.status === 'ADMIN_COMPLETED' ? 'The office confirmed it. Finish it from the Trip tab' : 'Waiting for the office to confirm'} />
         <Section title="Before you finish">
           <Line label="Trip expenses" value={spent > 0 ? `LKR ${formatAmount(spent)}` : 'None added'} />
-          <Line label="Distance" value="Add when finishing" />
+          <Line label="Office" value={trip.status === 'ADMIN_COMPLETED' ? 'Confirmed' : 'Waiting'} />
         </Section>
       </>
     );
