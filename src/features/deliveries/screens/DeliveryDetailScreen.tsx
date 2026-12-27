@@ -25,9 +25,10 @@ import { splitAddress } from '../address';
 
 const REASONS = ['Nobody home', 'Wrong address', 'Refused', 'Damaged', 'Other'].map((r) => ({ key: r, label: r }));
 
-/** The phone's map app, searching for the address. */
-function mapUrl(address: string): string {
-  const q = encodeURIComponent(address);
+/** The phone's map app, at the pinned spot when there is one, else searching for the address. */
+function mapUrl({ latitude, longitude, customer }: DriverDelivery): string {
+  const pinned = latitude != null && longitude != null;
+  const q = pinned ? `${latitude},${longitude}` : encodeURIComponent(customer.address);
   return Platform.OS === 'ios' ? `http://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`;
 }
 
@@ -125,7 +126,7 @@ export default function DeliveryDetailScreen() {
 
       <View style={styles.contact}>
         <Button variant="quiet" icon="navigate" title="Navigate" style={{ flex: 1 }}
-          onPress={() => launch(mapUrl(delivery.customer.address), "Couldn't open a map")} />
+          onPress={() => launch(mapUrl(delivery), "Couldn't open a map")} />
         <Button variant="quiet" icon="call" title="Call" style={{ flex: 1 }}
           onPress={() => launch(`tel:${delivery.customer.phone}`, "Couldn't open the phone")} />
       </View>
