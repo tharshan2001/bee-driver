@@ -17,6 +17,7 @@ import { Card, Link, Muted, Notice, Title } from '../../../shared/components/ui'
 import { useToast } from '../../../shared/context/ToastContext';
 import { haptics } from '../../../shared/haptics';
 import { formatAmount } from '../../../core/utils/helpers';
+import { shrinkPhoto, UPLOAD_TIMEOUT_MS } from '../../../core/utils/photo';
 import { colors, fonts, radius } from '../../../shared/theme';
 import { useTrip } from '../../trips/TripContext';
 import { owedBy, plural, summarise } from '../../trips/summary';
@@ -50,10 +51,26 @@ export default function DeliveryCompleteScreen() {
       if (!granted) return toast.show({ type: 'error', title: 'Allow the camera to take the photo' });
     }
     const pick = from === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
-    const result = await pick({ quality: 0.7 });
+    const result = await pick({ quality: 1 });
     if (!result.canceled && result.assets[0]) {
-      setPhoto(result.assets[0].uri);
+      setPhoto(await shrinkPhoto(result.assets[0]));
       setSigning(true);
+    }
+  }
+
+  function finished() {
+    haptics.success();
+    setLeft(summarise(deliveries).left.filter((d) => d.orderId !== orderId).length);
+    refresh();
+  }
+
+  /** The answer can be lost on a bad line after the server saved the delivery. */
+  async function alreadySaved() {
+    try {
+      const res = await api.get(`/driver/deliveries/${orderId}`);
+      return res.data?.data?.status === 'DELIVERED';
+    } catch {
+      return false;
     }
   }
 
@@ -66,13 +83,13 @@ export default function DeliveryCompleteScreen() {
       if (note.trim()) form.append('driverNotes', note.trim());
       await api.post(`/driver/deliveries/${orderId}/complete`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: UPLOAD_TIMEOUT_MS,
       });
-      haptics.success();
-      setLeft(summarise(deliveries).left.filter((d) => d.orderId !== orderId).length);
-      refresh();
+      finished();
     } catch (err: any) {
+      if (await alreadySaved()) return finished();
       haptics.error();
-      toast.show({ type: 'error', title: err?.response?.data?.message || 'Could not complete the delivery' });
+      toast.show({ type: 'error', title: err?.response?.data?.message || 'Not sent. Check your signal and try again' });
     } finally {
       setSubmitting(false);
     }
