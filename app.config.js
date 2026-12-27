@@ -31,7 +31,7 @@ module.exports = {
   expo: {
     name: 'eBee Go',
     slug: 'ebee-go',
-    version: '1.0.0',
+    version: '1.1.0',
     icon: './assets/ebeeGO.png',
     favicon: './assets/favicon.png',
     orientation: 'portrait',
@@ -55,6 +55,7 @@ module.exports = {
     android: {
       googleServicesFile: './google-services.json',
       package: 'com.ebee.driver',
+      versionCode: 2, // raise by one for every build given to drivers
       adaptiveIcon: {
         foregroundImage: './assets/android-icon-foreground.png',
         backgroundColor: '#FFFFFF',
@@ -92,9 +93,9 @@ module.exports = {
         'expo-build-properties',
         {
           android: {
-            compileSdkVersion: 35,
+            compileSdkVersion: 36,
             targetSdkVersion: 35,
-            buildToolsVersion: '35.0.0',
+            buildToolsVersion: '36.0.0',
             minSdkVersion: 26,
             kotlinVersion: '2.0.21',
           },
@@ -107,6 +108,8 @@ module.exports = {
       './plugins/withNotificationMascot',
       '@react-native-firebase/app',
       '@react-native-firebase/messaging',
+      '@react-native-firebase/crashlytics',
+      './plugins/withReleaseSigning',
     ],
     projectId: '9c17f6ca-6688-4c93-9847-16d86554ed6b',
     extra: {

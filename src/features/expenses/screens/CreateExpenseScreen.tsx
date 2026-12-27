@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
+import { shrinkPhoto, UPLOAD_TIMEOUT_MS } from '../../../core/utils/photo';
 import api from '../../../core/api/client';
 import Screen from '../../../shared/components/Screen';
 import Button from '../../../shared/components/Button';
@@ -48,13 +49,13 @@ export default function CreateExpenseScreen() {
       toast.show({ type: 'error', title: 'Allow the camera, or choose from the gallery' });
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
-    if (!result.canceled && result.assets[0]) setReceipt(result.assets[0].uri);
+    const result = await ImagePicker.launchCameraAsync({ quality: 1 });
+    if (!result.canceled && result.assets[0]) setReceipt(await shrinkPhoto(result.assets[0]));
   }
 
   async function pickReceipt() {
-    const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
-    if (!result.canceled && result.assets[0]) setReceipt(result.assets[0].uri);
+    const result = await ImagePicker.launchImageLibraryAsync({ quality: 1 });
+    if (!result.canceled && result.assets[0]) setReceipt(await shrinkPhoto(result.assets[0]));
   }
 
   async function submit() {
@@ -86,6 +87,7 @@ export default function CreateExpenseScreen() {
 
       await api.post(`/driver/trips/${tripId}/expenses`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: UPLOAD_TIMEOUT_MS,
       });
       haptics.success();
       toast.show({ type: 'success', title: 'Expense saved' });
