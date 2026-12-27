@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { haptics } from '../../../shared/haptics';
 import { useAuth } from '../../../context/AuthContext';
-import api from '../../../core/api/client';
+import { changePassword } from '../../../core/api/client';
 import { useToast } from '../../../shared/context/ToastContext';
 import { colors } from '../../../shared/theme';
 import Button from '../../../shared/components/Button';
@@ -40,7 +40,7 @@ export default function SetPasswordScreen() {
 
     setLoading(true);
     try {
-      await api.post('/auth/change-password', { currentPassword, newPassword });
+      await changePassword(currentPassword, newPassword);
       clearMustChangePassword();
       haptics.success();
       toast.show({ type: 'success', title: 'Password set successfully' });

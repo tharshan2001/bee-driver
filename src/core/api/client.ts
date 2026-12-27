@@ -144,5 +144,17 @@ api.interceptors.response.use(
   }
 );
 
+/**
+ * Changing the password ends every session, this phone's included, and the answer carries a new one.
+ * Older servers send none; then the current one is kept.
+ */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const response = await api.post('/auth/change-password', { currentPassword, newPassword });
+  const session = response.data?.data;
+  if (session?.token && session?.refreshToken) {
+    await saveTokens(session.token, session.refreshToken);
+  }
+}
+
 export default api;
 export { BASE_URL };
