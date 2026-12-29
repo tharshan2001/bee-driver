@@ -20,7 +20,7 @@ import { formatAmount } from '../../../core/utils/helpers';
 import { shrinkPhoto, UPLOAD_TIMEOUT_MS } from '../../../core/utils/photo';
 import { colors, fonts, radius } from '../../../shared/theme';
 import { useTrip } from '../../trips/TripContext';
-import { owedBy, plural, summarise } from '../../trips/summary';
+import { onCredit, owedBy, plural, summarise } from '../../trips/summary';
 
 /** Proof of delivery: a photo, then a signature. */
 export default function DeliveryCompleteScreen() {
@@ -34,6 +34,8 @@ export default function DeliveryCompleteScreen() {
   const [signing, setSigning] = useState(false);
   const [note, setNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
+  const [payingNow, setPayingNow] = useState(false);
+  const [cash, setCash] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [left, setLeft] = useState<number | null>(null);
   const pad = useRef<SignatureViewRef>(null);
@@ -74,6 +76,19 @@ export default function DeliveryCompleteScreen() {
     }
   }
 
+  const owed = delivery ? owedBy(delivery) : 0;
+  const credit = !!delivery && onCredit(delivery);
+  // A comma only marks thousands: 3,50 is not 350.
+  const typed = payingNow ? cash.trim().replace(/,(?=\d{3}(\D|$))/g, '') : '';
+  const received = Number(typed || 0);
+  const cashError = typed && !/^\d+(\.\d{1,2})?$/.test(typed) ? 'Enter an amount, like 300'
+    : received > owed ? `They owe only LKR ${formatAmount(owed)}` : undefined;
+
+  function deliver() {
+    if (cashError) return toast.show({ type: 'error', title: cashError });
+    pad.current?.readSignature();
+  }
+
   async function submit(signature: string) {
     setSubmitting(true);
     try {
@@ -81,6 +96,7 @@ export default function DeliveryCompleteScreen() {
       form.append('photo', { uri: photo, type: 'image/jpeg', name: 'delivery_photo.jpg' } as any);
       form.append('signature', { uri: signature, type: 'image/png', name: 'signature.png' } as any);
       if (note.trim()) form.append('driverNotes', note.trim());
+      if (received > 0) form.append('cashReceived', String(received));
       await api.post(`/driver/deliveries/${orderId}/complete`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
         timeout: UPLOAD_TIMEOUT_MS,
@@ -97,8 +113,6 @@ export default function DeliveryCompleteScreen() {
 
   if (loading) return <LoadingScreen />;
   if (!delivery) return <Screen back="Photo"><Notice mood="calm" title="Delivery not found" /></Screen>;
-
-  const owed = owedBy(delivery);
 
   const done = (
     <SuccessOverlay visible={left !== null} title="Delivered"
@@ -125,8 +139,22 @@ export default function DeliveryCompleteScreen() {
 
   return (
     <Screen back="Signature" scroll={false}
-      footer={<Button title="Delivered" icon="checkmark" loading={submitting} onPress={() => pad.current?.readSignature()} />}>
-      {owed > 0 ? (
+      footer={<Button title="Delivered" icon="checkmark" loading={submitting} onPress={deliver} />}>
+      {credit ? (payingNow ? (
+        <View>
+          <TextField label="Cash received" value={cash} onChangeText={setCash} keyboardType="decimal-pad"
+            autoFocus error={cashError} containerStyle={styles.cashField} />
+          {!cashError && <Muted style={styles.owes}>Owes LKR {formatAmount(owed)}</Muted>}
+        </View>
+      ) : (
+        <>
+          <Card style={styles.cashCard}>
+            <Muted>On credit</Muted>
+            <Title size={26}>Nothing to collect</Title>
+          </Card>
+          <Link title="Customer is paying now" onPress={() => setPayingNow(true)} />
+        </>
+      )) : owed > 0 ? (
         <Card tint="yellow" style={styles.cashCard}>
           <Muted>Collect before signing</Muted>
           <Title>LKR {formatAmount(owed)}</Title>
@@ -167,6 +195,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
   },
   cashCard: { marginTop: 0 },
+  cashField: { marginTop: -16 },
+  owes: { marginTop: 6 },
   paid: { fontFamily: fonts.medium, fontSize: 15, color: colors.success },
   signHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 8 },
   clear: { fontFamily: fonts.medium, fontSize: 14, color: colors.primaryText },

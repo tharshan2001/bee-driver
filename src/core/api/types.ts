@@ -29,6 +29,8 @@ export interface DriverDelivery {
   orderNumber: string;
   customer: CustomerInfo;
   orderInfo: OrderInfo;
+  /** On a CREDIT order the customer pays later. */
+  paymentMethod?: string;
   items: DeliveryItem[];
   status: string;
   scheduledDate?: string;

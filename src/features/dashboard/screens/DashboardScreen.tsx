@@ -11,7 +11,7 @@ import { Card, Link, Muted, Row, Segments, Title } from '../../../shared/compone
 import type { DriverDelivery } from '../../../core/api/types';
 import { useTrip } from '../../trips/TripContext';
 import StartMeter, { needsStartMeter } from '../../trips/StartMeter';
-import { owedBy, summarise, parcelOf } from '../../trips/summary';
+import { collectLabel, summarise, parcelOf, toCollectFrom } from '../../trips/summary';
 import { splitAddress } from '../../deliveries/address';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts } from '../../../shared/theme';
@@ -149,7 +149,7 @@ function NextOrders({ orders, onOpen, onAll }: {
       {shown.map((d, i) => (
         <Row key={d.orderId} title={d.customer.name} last={i === shown.length - 1}
           sub={`${splitAddress(d.customer.address, d.customer.district).area}\n${parcelOf(d)}`}
-          right={owedBy(d) > 0 ? `LKR ${formatAmount(owedBy(d))}` : 'Paid'} quiet={owedBy(d) <= 0}
+          right={collectLabel(d)} quiet={toCollectFrom(d) <= 0}
           onPress={() => onOpen(d.orderId)} />
       ))}
       <View style={styles.viewAll}>

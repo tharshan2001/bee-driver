@@ -1,4 +1,5 @@
 import type { DriverDelivery } from '../../core/api/types';
+import { formatAmount } from '../../core/utils/helpers';
 import { splitAddress } from '../deliveries/address';
 
 export const statusOf = (d: DriverDelivery) => (d.status ?? '').toUpperCase();
@@ -10,6 +11,13 @@ export const parcelOf = (d: DriverDelivery) => {
     .filter(Boolean).join(' · ');
 };
 export const owedBy = (d: DriverDelivery) => Math.max(0, d.orderInfo?.outstanding ?? 0);
+/** The customer pays later: what is owed is not asked for at the door. */
+export const onCredit = (d: DriverDelivery) => d.paymentMethod === 'CREDIT' && owedBy(d) > 0;
+/** Cash to ask for at the door. */
+export const toCollectFrom = (d: DriverDelivery) => (onCredit(d) ? 0 : owedBy(d));
+/** The same in a list row. */
+export const collectLabel = (d: DriverDelivery) =>
+  onCredit(d) ? 'On credit' : owedBy(d) > 0 ? `LKR ${formatAmount(owedBy(d))}` : 'Paid';
 
 /** The round at a glance. The server sends the most recently changed delivery first. */
 export function summarise(deliveries: DriverDelivery[]) {
@@ -23,7 +31,7 @@ export function summarise(deliveries: DriverDelivery[]) {
     left,
     done: delivered.length + failed.length,
     total: deliveries.length,
-    toCollect: left.reduce((sum, d) => sum + owedBy(d), 0),
+    toCollect: left.reduce((sum, d) => sum + toCollectFrom(d), 0),
     toLoad,
     /** Nothing has left yet: loading up is the only job. */
     nothingLoaded: left.length > 0 && delivered.length + failed.length === 0 && toLoad.length === left.length,

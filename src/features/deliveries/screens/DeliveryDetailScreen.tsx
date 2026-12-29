@@ -20,7 +20,7 @@ import { useKeyboardHeight } from '../../../shared/useKeyboardHeight';
 import { formatAmount } from '../../../core/utils/helpers';
 import { colors, fonts, gutter } from '../../../shared/theme';
 import { useTrip } from '../../trips/TripContext';
-import { owedBy, statusOf } from '../../trips/summary';
+import { onCredit, owedBy, statusOf } from '../../trips/summary';
 import { splitAddress } from '../address';
 
 const REASONS = ['Nobody home', 'Wrong address', 'Refused', 'Damaged', 'Other'].map((r) => ({ key: r, label: r }));
@@ -68,6 +68,7 @@ export default function DeliveryDetailScreen() {
   const open = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT'].includes(status);
   const { street, area } = splitAddress(delivery.customer.address, delivery.customer.district);
   const owed = owedBy(delivery);
+  const credit = onCredit(delivery);
   const note = delivery.deliveryNotes?.trim();
   const proof = [delivery.photoUrl, delivery.signatureUrl].filter(Boolean) as string[];
 
@@ -132,7 +133,9 @@ export default function DeliveryDetailScreen() {
 
       {!!note && <Card><Muted>From the office</Muted><Text style={styles.note}>{note}</Text></Card>}
 
-      {open && (owed > 0
+      {open && (credit
+        ? <Card><Muted>On credit</Muted><Title size={26}>Nothing to collect</Title></Card>
+        : owed > 0
         ? <Amount label="Collect cash" value={`LKR ${formatAmount(owed)}`} />
         : <Card tint="green"><Text style={styles.paid}>Already paid · nothing to collect</Text></Card>)}
       {status === 'DELIVERED' && <Card tint="green"><Text style={styles.paid}>Delivered</Text></Card>}
