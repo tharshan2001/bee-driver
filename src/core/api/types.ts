@@ -32,6 +32,8 @@ export interface DriverDelivery {
   latitude?: number | null;
   longitude?: number | null;
   orderInfo: OrderInfo;
+  /** On a CREDIT order the customer pays later. */
+  paymentMethod?: string;
   items: DeliveryItem[];
   status: string;
   scheduledDate?: string;

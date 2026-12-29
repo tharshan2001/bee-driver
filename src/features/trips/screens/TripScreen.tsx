@@ -14,7 +14,7 @@ import type { RootStackNav } from '../../../navigation/types';
 import { splitAddress } from '../../deliveries/address';
 import { useTrip } from '../TripContext';
 import StartMeter, { needsStartMeter } from '../StartMeter';
-import { owedBy, plural, statusOf, summarise, parcelOf } from '../summary';
+import { collectLabel, plural, statusOf, summarise, parcelOf } from '../summary';
 
 /** The round itself: work through it, then finish it. */
 export default function TripScreen() {
@@ -50,7 +50,9 @@ export default function TripScreen() {
   }
 
   const s = summarise(deliveries);
-  if (s.total === 0) {
+  const confirmed = trip.status === 'ADMIN_COMPLETED';
+  // A confirmed trip can be finished even when no order is left on it.
+  if (s.total === 0 && !confirmed) {
     return (
       <Screen tab refreshControl={pulling}>
         <Notice mood="calm" title="No orders yet" sub="The office adds them to your trip." />
@@ -65,8 +67,7 @@ export default function TripScreen() {
     );
   }
 
-  const finished = s.left.length === 0 || trip.status === 'ADMIN_COMPLETED';
-  const confirmed = trip.status === 'ADMIN_COMPLETED';
+  const finished = s.left.length === 0 || confirmed;
   const open = (orderId: string) => navigation.navigate('DeliveryDetail', { orderId });
   // One list: what is still to do, then what is finished, each marked.
   const all = filter === 'todo' ? s.left : filter === 'delivered' ? s.delivered : filter === 'failed' ? s.failed
@@ -121,14 +122,13 @@ export default function TripScreen() {
           const { street, area } = splitAddress(d.customer.address, d.customer.district);
           const delivered = s.delivered.includes(d);
           const failed = s.failed.includes(d);
-          // Still to do: what to collect. Finished: what the order was worth.
-          const amount = delivered || failed ? d.orderInfo.total : owedBy(d);
           return (
             <Row key={d.orderId} title={d.customer.name} last={i === found.length - 1}
               sub={`${[street, area].filter((p, n, parts) => p && parts.indexOf(p) === n).join(', ')}\n${parcelOf(d)}`}
               tag={delivered ? 'Delivered' : failed ? 'Failed' : statusOf(d) === 'IN_TRANSIT' ? 'On the way' : undefined}
               tagColor={delivered ? colors.success : failed ? colors.danger : undefined}
-              right={amount > 0 ? `LKR ${formatAmount(amount)}` : 'Paid'}
+              // Still to do: what to collect. Finished: what the order was worth.
+              right={(delivered || failed) && d.orderInfo.total > 0 ? `LKR ${formatAmount(d.orderInfo.total)}` : collectLabel(d)}
               onPress={() => open(d.orderId)} />
           );
         })}
