@@ -50,7 +50,9 @@ export default function TripScreen() {
   }
 
   const s = summarise(deliveries);
-  if (s.total === 0) {
+  const confirmed = trip.status === 'ADMIN_COMPLETED';
+  // A confirmed trip can be finished even when no order is left on it.
+  if (s.total === 0 && !confirmed) {
     return (
       <Screen tab refreshControl={pulling}>
         <Notice mood="calm" title="No orders yet" sub="The office adds them to your trip." />
@@ -65,8 +67,7 @@ export default function TripScreen() {
     );
   }
 
-  const finished = s.left.length === 0 || trip.status === 'ADMIN_COMPLETED';
-  const confirmed = trip.status === 'ADMIN_COMPLETED';
+  const finished = s.left.length === 0 || confirmed;
   const open = (orderId: string) => navigation.navigate('DeliveryDetail', { orderId });
   // One list: what is still to do, then what is finished, each marked.
   const all = filter === 'todo' ? s.left : filter === 'delivered' ? s.delivered : filter === 'failed' ? s.failed
