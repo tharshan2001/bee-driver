@@ -31,7 +31,7 @@ module.exports = {
   expo: {
     name: 'eBee Go',
     slug: 'ebee-go',
-    version: '1.1.0',
+    version: '1.2.0',
     icon: './assets/ebeeGO.png',
     favicon: './assets/favicon.png',
     orientation: 'portrait',
@@ -55,7 +55,7 @@ module.exports = {
     android: {
       googleServicesFile: './google-services.json',
       package: 'com.ebee.driver',
-      versionCode: 2, // raise by one for every build given to drivers
+      versionCode: 3, // raise by one for every build given to drivers
       adaptiveIcon: {
         foregroundImage: './assets/android-icon-foreground.png',
         backgroundColor: '#FFFFFF',

@@ -23,6 +23,16 @@ import { useTrip } from '../../trips/TripContext';
 import { onCredit, owedBy, plural, summarise } from '../../trips/summary';
 import { handoverPosition } from '../position';
 
+/**
+ * The pad measures itself once, sometimes before Android has given it a size, and then nothing drawn on it shows.
+ * So measure again when the size changes, unless something is already signed on a pad that works.
+ */
+const KEEP_PAD_SIZED = `(function () {
+  function fit() { if (!canvas.width || !canvas.height || signaturePad.isEmpty()) resizeCanvas(); }
+  window.addEventListener('resize', fit);
+  fit();
+})(); true;`;
+
 /** Proof of delivery: a photo, then a signature. */
 export default function DeliveryCompleteScreen() {
   const { orderId } = useRoute<RouteProp<RootStackParamList, 'DeliveryComplete'>>().params;
@@ -91,6 +101,8 @@ export default function DeliveryCompleteScreen() {
   }
 
   async function submit(signature: string) {
+    // What a pad without a size gives back.
+    if (signature === 'data:,') return toast.show({ type: 'error', title: 'The signature did not come through. Ask them to sign again' });
     setSubmitting(true);
     try {
       const form = new FormData();
@@ -182,6 +194,7 @@ export default function DeliveryCompleteScreen() {
         <SignatureScreen
           ref={pad}
           onOK={submit}
+          webviewProps={{ injectedJavaScript: KEEP_PAD_SIZED }}
           onEmpty={() => toast.show({ type: 'error', title: 'A signature is needed' })}
           webStyle={`.m-signature-pad{box-shadow:none;border:0;margin:0;width:100%;height:100%}
             .m-signature-pad--body{border:0}.m-signature-pad--footer{display:none}body,html{width:100%;height:100%}`}
